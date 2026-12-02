@@ -5,6 +5,10 @@ import type {
   CreateProductPriceInput,
 } from '../types/productPriceTypes';
 
+export function listUserProductPrices(): Promise<ProductPrice[]> {
+  return apiRequest<ProductPrice[]>(endpoints.productPrices.list);
+}
+
 export function listProductPrices(productId: string): Promise<ProductPrice[]> {
   return apiRequest<ProductPrice[]>(endpoints.products.prices(productId));
 }

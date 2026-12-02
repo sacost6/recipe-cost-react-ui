@@ -1,25 +1,25 @@
 @import 'tailwindcss';
 
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
+  --text: #797267;
+  --text-h: #292620;
+  --bg: #f1eadd;
+  --border: #e8dfd3;
+  --code-bg: #f1e9de;
+  --accent: #c44735;
+  --accent-bg: rgba(196, 71, 53, 0.1);
+  --accent-border: rgba(196, 71, 53, 0.5);
+  --social-bg: rgba(241, 233, 222, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --sans: 'DM Sans', system-ui, 'Segoe UI', sans-serif;
+  --heading: 'Fraunces', Georgia, serif;
+  --mono: 'DM Mono', ui-monospace, Consolas, monospace;
 
   font: 18px/145% var(--sans);
   letter-spacing: 0.18px;
-  color-scheme: light dark;
+  color-scheme: light;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -33,35 +33,21 @@
 }
 
 @theme {
-  --color-background: #f6fbf7; /* Very light, soft mint-tinted white */
-  --color-surface: #ffffff; /* Pure white for cards & navbar */
-  --color-primary: #15803d;
-  --color-primary-hover: #166534;
-  --color-accent: #eab308; /* Bright yellow star/badge accent */
-  --color-text: #0f172a; /* Dark slate for crisp, readable heading text */
-  --color-muted: #475569; /* Medium slate for secondary text */
-  --color-border: #e2e8f0; /* Light subtle border */
-  --color-input-border: #64748b;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+  --color-background: #f1eadd;
+  --color-surface: #fffdf9;
+  --color-ink: #1f1a17;
+  --color-butter: #e6ce69;
+  --color-olive: #626d49;
+  --color-primary: #c44735;
+  --color-primary-hover: #a8382a;
+  --color-accent: #d7a928;
+  --color-text: #292620;
+  --color-muted: #797267;
+  --color-border: #e8dfd3;
+  --color-input-border: #857d70;
+  --font-sans: 'DM Sans', system-ui, 'Segoe UI', sans-serif;
+  --font-serif: 'Fraunces', Georgia, serif;
+  --font-mono: 'DM Mono', ui-monospace, Consolas, monospace;
 }
 
 #root {
@@ -138,4 +124,191 @@ code {
   line-height: 135%;
   padding: 4px 8px;
   background: var(--code-bg);
+}
+
+.hero-panel {
+  background:
+    radial-gradient(ellipse at 2% 5%, rgba(196, 71, 53, 0.08), transparent 34%),
+    #f4ecdf;
+}
+
+.receipt-paper::after {
+  position: absolute;
+  right: 0;
+  bottom: -8px;
+  left: 0;
+  height: 9px;
+  background-image: radial-gradient(
+    circle at 8px 0,
+    var(--color-surface) 7.5px,
+    transparent 8px
+  );
+  background-repeat: repeat-x;
+  background-size: 16px 9px;
+  content: '';
+}
+
+.receipt-leader {
+  flex: 1;
+  min-width: 1rem;
+  height: 1px;
+  border-bottom: 1px dotted #bdb1a2;
+}
+
+.receipt-total-stamp {
+  display: flex;
+  width: 7rem;
+  height: 5rem;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--color-primary);
+  border-radius: 50%;
+  color: var(--color-primary);
+  transform: rotate(-5deg);
+}
+
+@keyframes receipt-stamp-arrive {
+  from {
+    opacity: 0.45;
+    transform: rotate(-12deg) scale(1.16);
+  }
+
+  to {
+    opacity: 1;
+    transform: rotate(-5deg) scale(1);
+  }
+}
+
+@keyframes tap-hint-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: 0.65;
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .receipt-total-stamp {
+    animation: receipt-stamp-arrive 320ms cubic-bezier(0.18, 0.8, 0.24, 1) both;
+  }
+
+  .tap-hint {
+    animation: tap-hint-pulse 800ms ease-in-out 3;
+  }
+}
+
+.cost-number {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-offset-shadow {
+  box-shadow: 4px 4px 0 rgba(31, 26, 23, 0.12);
+}
+
+.group[open] .density-chevron {
+  transform: rotate(90deg);
+}
+
+@keyframes price-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes price-row-flash {
+  0%,
+  35% {
+    background-color: rgba(230, 206, 105, 0.5);
+  }
+
+  100% {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .price-panel-enter {
+    animation: price-panel-enter 180ms ease-out both;
+  }
+
+  .price-row-flash {
+    animation: price-row-flash 2.4s ease-out both;
+  }
+}
+
+@keyframes dashboard-row-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dashboard-check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dashboard-total-land {
+  0% {
+    opacity: 0.55;
+    transform: rotate(-8deg) scale(1.3);
+  }
+
+  72% {
+    opacity: 1;
+    transform: rotate(1deg) scale(0.96);
+  }
+
+  100% {
+    transform: rotate(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-step-enter {
+    animation: dashboard-row-enter 240ms ease-out both;
+    animation-delay: var(--step-delay, 0ms);
+  }
+
+  .dashboard-check-path {
+    stroke-dasharray: 18;
+    stroke-dashoffset: 18;
+    animation: dashboard-check-draw 260ms ease-out 100ms forwards;
+  }
+
+  .dashboard-total-land {
+    animation: dashboard-total-land 520ms cubic-bezier(0.2, 0.85, 0.25, 1.12)
+      both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-step-enter,
+  .dashboard-check-path,
+  .dashboard-total-land,
+  .price-panel-enter,
+  .price-row-flash {
+    animation: none;
+    transition: none;
+  }
 }

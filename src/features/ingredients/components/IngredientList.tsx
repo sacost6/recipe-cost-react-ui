@@ -3,11 +3,16 @@ import IngredientRow from './IngredientRow';
 import IngredientEmptyState from './IngredientEmptyState';
 import { useAuth } from '../../users/AuthContext';
 import { useProductContext } from '../../products/ProductContext';
+import type { IngredientPriceBest } from '../hooks/useIngredientPriceOverview';
 
 interface IngredientListProps {
   ingredients: Ingredient[];
   search: string;
   categoryFilter: string;
+  priceCountByIngredient: ReadonlyMap<string, number>;
+  bestPriceByIngredient: ReadonlyMap<string, IngredientPriceBest>;
+  priceOverviewLoading: boolean;
+  priceOverviewError: string | null;
   disabled?: boolean;
   onDelete?: (id: string) => Promise<void>;
   onEdit?: (ingredient: Ingredient) => void;
@@ -17,6 +22,10 @@ export default function IngredientList({
   ingredients,
   search,
   categoryFilter,
+  priceCountByIngredient,
+  bestPriceByIngredient,
+  priceOverviewLoading,
+  priceOverviewError,
   disabled = false,
   onDelete,
   onEdit,
@@ -56,10 +65,9 @@ export default function IngredientList({
       aria-label="Ingredient list"
       className="w-full min-w-0 max-w-full space-y-3"
     >
-      <p className="text-sm text-muted">
-        {visibleCount === 1
-          ? `Showing ${visibleCount} of ${ingredients.length} ingredient`
-          : `Showing ${visibleCount} of ${ingredients.length} ingredient`}
+      <p className="font-mono text-xs text-muted">
+        Showing {visibleCount} of {ingredients.length}{' '}
+        {ingredients.length === 1 ? 'ingredient' : 'ingredients'}
       </p>
 
       {visibleCount === 0 && (
@@ -70,10 +78,10 @@ export default function IngredientList({
 
       <div
         hidden={visibleCount === 0}
-        className="w-full min-w-0 max-w-full overflow-x-auto"
+        className="receipt-offset-shadow w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-border bg-surface"
       >
         <table className="min-w-full text-left text-sm">
-          <thead className="bg-background text-xs uppercase text-muted">
+          <thead className="bg-background font-mono text-xs text-muted">
             <tr>
               <th scope="col" className="px-4 py-3">
                 Ingredient
@@ -82,7 +90,7 @@ export default function IngredientList({
                 Category
               </th>
               <th scope="col" className="px-4 py-3">
-                Your Products
+                Best price
               </th>
               {showActions && (
                 <th
@@ -103,18 +111,15 @@ export default function IngredientList({
               const canManage =
                 user !== null && ingredient.userId === user.userId;
 
-              const productCountLabel = isLoading
-                ? 'Loading…'
-                : error
-                  ? 'Unavailable'
-                  : String(productCounts.get(id) ?? 0);
-
               return (
                 <IngredientRow
                   key={id}
                   ingredient={ingredient}
                   showActions={showActions}
-                  productCountLabel={productCountLabel}
+                  priceCount={priceCountByIngredient.get(id) ?? 0}
+                  bestPriceLabel={bestPriceByIngredient.get(id)?.display}
+                  priceOverviewLoading={priceOverviewLoading}
+                  priceOverviewError={priceOverviewError}
                   showAddProductHint={
                     user !== null &&
                     !isLoading &&

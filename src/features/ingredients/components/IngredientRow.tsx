@@ -9,7 +9,10 @@ type IngredientRowProps = {
   showActions: boolean;
   hidden?: boolean;
   disabled?: boolean;
-  productCountLabel: string;
+  priceCount: number;
+  bestPriceLabel?: string;
+  priceOverviewLoading?: boolean;
+  priceOverviewError?: string | null;
   showAddProductHint?: boolean;
   onEdit?: (ingredient: Ingredient) => void;
   onDelete?: (id: string) => Promise<void>;
@@ -18,7 +21,10 @@ type IngredientRowProps = {
 export default function IngredientRow({
   ingredient,
   showActions,
-  productCountLabel,
+  priceCount,
+  bestPriceLabel,
+  priceOverviewLoading = false,
+  priceOverviewError = null,
   showAddProductHint = false,
   hidden = false,
   disabled = false,
@@ -63,7 +69,7 @@ export default function IngredientRow({
       className={`border-t border-border transition-colors ${
         isDisabled
           ? ''
-          : 'cursor-pointer hover:bg-green-50 focus-within:bg-green-50'
+          : 'group cursor-pointer hover:bg-butter/10 focus-within:bg-butter/10'
       }`}
     >
       <td className="px-4 py-3">
@@ -71,19 +77,42 @@ export default function IngredientRow({
           to={`/ingredients/${ingredient.ingredientId}`}
           variant="plain"
           disabled={isDisabled}
-          className="inline-flex min-h-9 items-center gap-2 rounded text-left font-medium text-primary hover:underline"
+          className="inline-flex min-h-9 items-center gap-2 rounded text-left font-medium text-ink underline decoration-border underline-offset-4 hover:decoration-ink"
         >
           {ingredient.name}
-          <span aria-hidden="true">→</span>
+          <span
+            aria-hidden="true"
+            className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none"
+          >
+            →
+          </span>
         </Button>
       </td>
       <td className="px-4 py-3">
         <div className="font-medium text-text">
-          {ingredient.category?.name ?? '-'}
+          {ingredient.category?.name ?? (
+            <span className="font-normal text-muted">Uncategorized</span>
+          )}
         </div>
       </td>
-      <td className="px-4 py-3 text-muted">
-        {productCountLabel}
+      <td className="px-4 py-3">
+        {priceOverviewError ? (
+          <span className="text-sm text-muted">Prices unavailable</span>
+        ) : priceOverviewLoading ? (
+          <span className="text-sm text-muted">Loading prices…</span>
+        ) : bestPriceLabel ? (
+          <span className="inline-flex rounded-full bg-butter/30 px-2.5 py-1 font-mono text-xs tabular-nums text-text">
+            {bestPriceLabel}
+          </span>
+        ) : priceCount > 0 ? (
+          <span className="inline-flex rounded-full bg-background px-2.5 py-1 text-xs font-medium text-muted">
+            Price recorded
+          </span>
+        ) : (
+          <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
+            No price yet
+          </span>
+        )}
         {showAddProductHint && !isDisabled && (
           <span className="mt-0.5 block text-sm text-muted">
             Open to add a product

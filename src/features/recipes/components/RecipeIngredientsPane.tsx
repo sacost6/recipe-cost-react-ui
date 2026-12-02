@@ -15,6 +15,7 @@ import type {
   Recipe,
   RecipeIngredient,
 } from '../types';
+import { formatQuantity } from '../../ingredients/utils/formatters';
 
 interface RecipeIngredientsPaneProps {
   recipe: Recipe;
@@ -127,9 +128,11 @@ export default function RecipeIngredientsPane({
     units.length > 0;
 
   function selectedValues(line: RecipeIngredient): IngredientLineValues {
+    const quantity = Number(line.quantity);
+
     return {
       ingredientId: line.ingredientId,
-      quantity: line.quantity,
+      quantity: Number.isFinite(quantity) ? String(quantity) : line.quantity,
       unitId: String(line.unitId),
     };
   }
@@ -556,7 +559,7 @@ export default function RecipeIngredientsPane({
                           />
                         </>
                       ) : (
-                        line.quantity
+                        formatQuantity(Number(line.quantity))
                       )}
                     </td>
                     <td className="min-w-36 px-3 py-3">

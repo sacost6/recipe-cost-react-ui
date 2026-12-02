@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Button from '../../../components/Button';
+import { getIngredientDensity } from '../../ingredients/api';
+import { formatQuantity } from '../../ingredients/utils/formatters';
+import type { IngredientDensity } from '../../ingredients/types/densityTypes';
+import { useProductContext } from '../ProductContext';
 import {
   createProductPrice,
   listProductPrices,
@@ -11,24 +15,22 @@ import type {
   ProductPrice,
 } from '../types/productPriceTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
+import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
+import KrogerStoreMappingForm from './KrogerStoreMappingForm';
 import ProductPriceForm from './ProductPriceForm';
 import ProductPriceList from './ProductPriceList';
-import StoreLocationForm from './StoreLocationForm';
-import KrogerStoreMappingForm from './KrogerStoreMappingForm';
-import { useProductContext } from '../ProductContext';
 
 interface ProductPricesPaneProps {
   product: Product;
-  onClose: () => void;
+  onPriceSaved: () => void;
 }
 
 export default function ProductPricesPane({
   product,
-  onClose,
+  onPriceSaved,
 }: ProductPricesPaneProps) {
   const headingId = useId();
   const formId = useId();
-  const { productId } = product;
   const { units } = useProductContext();
   const unit = units.find((item) => item.unitId === product.packageUnitId);
   const productLabel = product.brand
@@ -37,14 +39,15 @@ export default function ProductPricesPane({
 
   const [prices, setPrices] = useState<ProductPrice[]>([]);
   const [stores, setStores] = useState<StoreLocation[]>([]);
-
+  const [density, setDensity] = useState<IngredientDensity | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [activeForm, setActiveForm] = useState<
-    'price' | 'store' | 'map-store' | null
-  >(null);
+  const [newPriceId, setNewPriceId] = useState<string | null>(null);
+  const [activeForm, setActiveForm] = useState<'price' | 'map-store' | null>(
+    null,
+  );
   const [mappingStore, setMappingStore] = useState<StoreLocation | null>(null);
   const addPriceRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
@@ -63,10 +66,15 @@ export default function ProductPricesPane({
 
   useEffect(() => {
     if (!successMessage) return;
-
     const timeoutId = window.setTimeout(() => setSuccessMessage(null), 5000);
     return () => window.clearTimeout(timeoutId);
   }, [successMessage]);
+
+  useEffect(() => {
+    if (!newPriceId) return;
+    const timeoutId = window.setTimeout(() => setNewPriceId(null), 2400);
+    return () => window.clearTimeout(timeoutId);
+  }, [newPriceId]);
 
   useEffect(() => {
     let ignore = false;
@@ -74,35 +82,44 @@ export default function ProductPricesPane({
     async function loadData(): Promise<void> {
       try {
         const [loadedPrices, loadedStores] = await Promise.all([
-          listProductPrices(productId),
+          listProductPrices(product.productId),
           listStoreLocations(),
         ]);
-
         if (ignore) return;
-
         setPrices(loadedPrices);
         setStores(loadedStores);
+        setLoadError(null);
       } catch (error) {
         if (ignore) return;
-
         setLoadError(
           error instanceof Error
             ? error.message
-            : 'Unable to load prices and store locations.',
+            : 'Unable to load prices and stores.',
         );
       } finally {
-        if (!ignore) {
-          setIsLoading(false);
-        }
+        if (!ignore) setIsLoading(false);
       }
     }
 
     void loadData();
-
     return () => {
       ignore = true;
     };
-  }, [productId, loadAttempt]);
+  }, [product.productId, loadAttempt]);
+
+  useEffect(() => {
+    let ignore = false;
+    void getIngredientDensity(product.ingredientId)
+      .then((saved) => {
+        if (!ignore) setDensity(saved);
+      })
+      .catch(() => {
+        if (!ignore) setDensity(null);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [product.ingredientId]);
 
   function handleRetry(): void {
     setLoadError(null);
@@ -112,124 +129,116 @@ export default function ProductPricesPane({
 
   async function handleSubmit(input: CreateProductPriceInput): Promise<void> {
     setSuccessMessage(null);
-
     const saved = await createProductPrice({
       ...input,
-      productId,
+      productId: product.productId,
     });
-
     setPrices((current) => [saved, ...current]);
     setActiveForm(null);
-    setSuccessMessage('Price recorded.');
+    setNewPriceId(saved.priceId);
+    onPriceSaved();
+    const unitPrice = getPackageUnitPrice(
+      saved,
+      product,
+      unit,
+      density ? Number(density.densityGramsPerMl) : null,
+    );
+    setSuccessMessage(
+      unitPrice
+        ? `Price saved · ${formatUnitPrice(unitPrice)}.`
+        : 'Price saved.',
+    );
   }
 
-  return (
-    <section
-      aria-labelledby={headingId}
-      className="space-y-4 rounded-xl border border-border bg-surface p-6"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 id={headingId} className="text-lg font-semibold text-text">
-            Prices for {productLabel}
-          </h2>
+  const densityGramsPerMl = density ? Number(density.densityGramsPerMl) : null;
 
-          <p className="text-sm text-muted">
-            Package: {product.packageQuantity}{' '}
+  return (
+    <section aria-labelledby={headingId} className="min-w-0 space-y-4 py-2">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id={headingId} className="mb-0 mt-0 font-serif text-xl text-text">
+            {productLabel}
+          </h2>
+          <p className="font-mono text-xs text-muted">
+            Package · {formatQuantity(Number(product.packageQuantity))}{' '}
             {unit?.abbreviation ?? 'unknown unit'}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            ref={addPriceRef}
-            type="button"
-            disabled={isLoading || loadError !== null || activeForm !== null}
-            aria-expanded={activeForm === 'price'}
-            aria-controls={formId}
-            onClick={() => {
-              setSuccessMessage(null);
-              setActiveForm('price');
-            }}
-          >
-            Add price
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={isLoading || loadError !== null || activeForm !== null}
-            onClick={() => {
-              setSuccessMessage(null);
-              setActiveForm('store');
-            }}
-          >
-            Add store location
-          </Button>
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Close
-          </Button>
-        </div>
+        <Button
+          ref={addPriceRef}
+          type="button"
+          disabled={isLoading || loadError !== null || activeForm !== null}
+          aria-expanded={activeForm === 'price'}
+          aria-controls={formId}
+          onClick={() => {
+            setSuccessMessage(null);
+            setActiveForm('price');
+          }}
+          className="px-4 py-2"
+        >
+          Add price
+        </Button>
       </div>
 
       {isLoading ? (
-        <p role="status" className="text-sm text-muted">
-          Loading prices and store locations...
+        <p role="status" className="py-2 text-sm text-muted">
+          Loading price history…
         </p>
       ) : loadError ? (
-        <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
           <p role="alert" className="text-sm text-red-700">
             {loadError}
           </p>
-
-          <Button type="button" onClick={handleRetry}>
+          <Button type="button" variant="secondary" onClick={handleRetry}>
             Try again
           </Button>
         </div>
       ) : (
         <>
           {successMessage && (
-            <p role="status" className="text-sm text-text">
+            <p
+              role="status"
+              className="rounded-md bg-butter/30 px-3 py-2 font-mono text-xs text-text"
+            >
               {successMessage}
             </p>
           )}
 
-          <ProductPriceList prices={prices} stores={stores} />
+          <ProductPriceList
+            prices={prices}
+            stores={stores}
+            product={product}
+            unit={unit}
+            densityGramsPerMl={densityGramsPerMl}
+            newPriceId={newPriceId}
+          />
 
           {stores.length > 0 && (
             <section
               aria-label="Kroger price sync stores"
-              className="space-y-3"
+              className="border-t border-border pt-3"
             >
-              <div>
-                <h3 className="font-semibold text-text">
-                  Kroger price sync stores
-                </h3>
-                <p className="text-sm text-muted">
-                  Map a store to a Kroger or affiliated-chain location ID to
-                  include it in price syncing.
-                </p>
-              </div>
-              <ul className="space-y-2">
+              <h3 className="font-mono text-xs text-muted">
+                Kroger price sync
+              </h3>
+              <ul className="divide-y divide-border">
                 {stores.map((store) => (
                   <li
                     key={store.storeLocationId}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
+                    className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs"
                   >
-                    <div className="text-sm">
-                      <p className="font-medium text-text">
-                        {store.retailer.name}: {store.addressLine1},{' '}
-                        {store.city}
-                        {store.stateCode ? `, ${store.stateCode}` : ''}
-                      </p>
-                      <p className="text-muted">
-                        {store.krogerLocationId
-                          ? `Mapped to Kroger location ${store.krogerLocationId}`
-                          : 'Not mapped'}
-                      </p>
-                    </div>
+                    <span className="min-w-0 text-text">
+                      {store.retailer.name} · {store.city}
+                      {store.stateCode ? `, ${store.stateCode}` : ''}
+                      <span className="ml-2 text-muted">
+                        {store.krogerLocationId ? 'mapped' : 'not mapped'}
+                      </span>
+                    </span>
                     <Button
                       type="button"
                       variant="secondary"
+                      className="px-3 py-1.5 text-xs"
                       disabled={activeForm !== null}
                       onClick={() => {
                         setMappingStore(store);
@@ -251,20 +260,29 @@ export default function ProductPricesPane({
             tabIndex={-1}
             role="region"
             aria-label={
-              activeForm === 'store'
-                ? 'Add store location'
-                : activeForm === 'map-store'
-                  ? 'Map Kroger store'
-                  : `Add price for ${productLabel}`
+              activeForm === 'map-store'
+                ? 'Map Kroger store'
+                : `Add price for ${productLabel}`
             }
-            className="scroll-mt-24 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="scroll-mt-24 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            {activeForm === 'store' && (
-              <StoreLocationForm
-                onCreated={(location) => {
-                  setStores((current) => [location, ...current]);
-                  setActiveForm('price');
-                }}
+            {activeForm === 'price' && (
+              <ProductPriceForm
+                product={product}
+                unit={unit}
+                densityGramsPerMl={densityGramsPerMl}
+                stores={stores}
+                title={`Add price for ${productLabel}`}
+                onSubmit={handleSubmit}
+                onStoreCreated={(location) =>
+                  setStores((current) => [
+                    location,
+                    ...current.filter(
+                      (store) =>
+                        store.storeLocationId !== location.storeLocationId,
+                    ),
+                  ])
+                }
                 onCancel={() => setActiveForm(null)}
               />
             )}
@@ -282,7 +300,7 @@ export default function ProductPricesPane({
                   );
                   setMappingStore(null);
                   setActiveForm(null);
-                  setSuccessMessage('Kroger store mapping saved.');
+                  setSuccessMessage('Store mapping saved.');
                 }}
                 onCancel={() => {
                   setMappingStore(null);
@@ -290,37 +308,6 @@ export default function ProductPricesPane({
                 }}
               />
             )}
-
-            {activeForm === 'price' &&
-              (stores.length === 0 ? (
-                <div className="space-y-3 rounded-lg border border-border p-4">
-                  <h3 className="font-semibold text-text">
-                    Add price for {productLabel}
-                  </h3>
-                  <p className="text-sm text-muted">
-                    Add a store location to record where you found this price.
-                  </p>
-                  <div className="flex flex-wrap gap-3">
-                    <Button onClick={() => setActiveForm('store')}>
-                      Add store location
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => setActiveForm(null)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <ProductPriceForm
-                  productId={productId}
-                  title={`Add price for ${productLabel}`}
-                  stores={stores}
-                  onSubmit={handleSubmit}
-                  onCancel={() => setActiveForm(null)}
-                />
-              ))}
           </div>
         </>
       )}

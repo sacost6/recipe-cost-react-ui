@@ -12,6 +12,7 @@ export function getExpandableTableRowProps({
   onToggle,
 }: ExpandableTableRowOptions) {
   return {
+    'aria-expanded': isExpanded,
     onClick(event: MouseEvent<HTMLTableRowElement>) {
       if (
         disabled ||
@@ -29,7 +30,7 @@ export function getExpandableTableRowProps({
     className: `border-t border-border transition-colors ${
       disabled
         ? ''
-        : 'cursor-pointer hover:bg-green-50 focus-within:bg-green-50'
-    } ${isExpanded ? 'bg-background' : ''}`,
+        : 'group cursor-pointer hover:bg-butter/10 focus-within:bg-butter/10'
+    } ${isExpanded ? 'bg-butter/20' : ''}`,
   };
 }

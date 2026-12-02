@@ -1,16 +1,73 @@
-import { useId, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { useEffect, useId, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import Button from './Button';
 import Container from './Container';
 import { useAuth } from '../features/users/AuthContext';
+import CountUp from './CountUp';
+import { listIngredients } from '../features/ingredients/api';
+import { listRecipes } from '../features/recipes/api';
+import { listStoreLocations } from '../features/products/api/store_locations_api';
+
+interface WorkspaceNavCounts {
+  ingredients: number | null;
+  recipes: number | null;
+  stores: number | null;
+}
+
+interface NavigationItem {
+  label: string;
+  to: string;
+  countKey?: keyof WorkspaceNavCounts;
+}
+
 export default function Header() {
   const { user, isLoading, error, refreshUser, logout } = useAuth();
+  const location = useLocation();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [navCountSnapshot, setNavCountSnapshot] = useState<{
+    userId: string;
+    counts: WorkspaceNavCounts;
+  } | null>(null);
 
   const mobileMenuId = useId();
+  const userId = user?.userId;
+
+  useEffect(() => {
+    if (!userId) return;
+
+    let cancelled = false;
+    void Promise.allSettled([
+      listIngredients(),
+      listRecipes(),
+      listStoreLocations(),
+    ]).then(([ingredients, recipes, stores]) => {
+      if (cancelled) return;
+
+      setNavCountSnapshot({
+        userId,
+        counts: {
+          ingredients:
+            ingredients.status === 'fulfilled'
+              ? ingredients.value.length
+              : null,
+          recipes: recipes.status === 'fulfilled' ? recipes.value.length : null,
+          stores: stores.status === 'fulfilled' ? stores.value.length : null,
+        },
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, location.key]);
+
+  const navCounts =
+    navCountSnapshot && navCountSnapshot.userId === userId
+      ? navCountSnapshot.counts
+      : null;
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
@@ -41,7 +98,7 @@ export default function Header() {
 
   const getNavLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive
-      ? 'bg-green-900 text-white font-bold px-3 py-2 rounded-lg transition duration-150 border border-green-900'
+      ? 'bg-primary/5 text-primary font-semibold px-3 py-2 rounded-lg transition duration-150 border border-transparent'
       : 'text-muted hover:text-text hover:bg-slate-100 px-3 py-2 rounded-lg transition duration-150 font-medium';
 
   const authActionClass =
@@ -103,6 +160,19 @@ export default function Header() {
     );
   };
   const authError = error ?? (user ? logoutError : null);
+  const navigationItems: NavigationItem[] = user
+    ? [
+        { label: 'Overview', to: '/dashboard' },
+        {
+          label: 'Ingredients',
+          to: '/ingredients',
+          countKey: 'ingredients',
+        },
+        { label: 'Recipes', to: '/recipes', countKey: 'recipes' },
+        { label: 'Stores', to: '/stores', countKey: 'stores' },
+        { label: 'Account', to: '/account' },
+      ]
+    : [{ label: 'Home', to: '/' }];
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-surface text-text">
@@ -123,20 +193,33 @@ export default function Header() {
           {/* Desktop navigation */}
           <nav
             aria-label="Main navigation"
-            className="ml-auto mr-3 hidden items-center space-x-1 text-sm font-medium md:flex"
+            className="ml-auto mr-3 hidden items-center space-x-1 text-sm font-medium lg:flex"
           >
-            <NavLink to="/" end className={getNavLinkClass}>
-              Home
-            </NavLink>
-            <NavLink to="/ingredients" className={getNavLinkClass}>
-              Ingredients
-            </NavLink>
-            <NavLink to="/recipes" className={getNavLinkClass}>
-              Recipes
-            </NavLink>
+            {navigationItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/' || item.to === '/dashboard'}
+                className={getNavLinkClass}
+              >
+                {item.label}
+                {item.countKey && (
+                  <span
+                    className={`ml-1 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
+                      navCounts?.[item.countKey] == null ||
+                      navCounts[item.countKey] === 0
+                        ? 'bg-background text-muted'
+                        : 'bg-butter/35 text-text'
+                    }`}
+                  >
+                    <CountUp value={navCounts?.[item.countKey] ?? undefined} />
+                  </span>
+                )}
+              </NavLink>
+            ))}
           </nav>
 
-          <div className="hidden items-center border-l border-border pl-3 md:flex">
+          <div className="hidden items-center border-l border-border pl-3 lg:flex">
             {renderAuthAction()}
           </div>
 
@@ -150,7 +233,7 @@ export default function Header() {
             aria-expanded={isMobileMenuOpen}
             aria-controls={mobileMenuId}
             onClick={() => setIsMobileMenuOpen((current) => !current)}
-            className="rounded-lg p-2 text-text hover:bg-slate-100 md:hidden"
+            className="rounded-lg p-2 text-text hover:bg-slate-100 lg:hidden"
           >
             <svg
               aria-hidden="true"
@@ -178,32 +261,33 @@ export default function Header() {
       <div
         id={mobileMenuId}
         hidden={!isMobileMenuOpen}
-        className="bg-surface md:hidden"
+        className="bg-surface lg:hidden"
       >
         <Container className="space-y-3 pt-2 pb-4">
           <nav aria-label="Mobile navigation" className="space-y-1">
-            <NavLink
-              to="/"
-              end
-              onClick={closeMobileMenu}
-              className={(state) => `block ${getNavLinkClass(state)}`}
-            >
-              Home
-            </NavLink>
-            <NavLink
-              to="/ingredients"
-              onClick={closeMobileMenu}
-              className={(state) => `block ${getNavLinkClass(state)}`}
-            >
-              Ingredients
-            </NavLink>
-            <NavLink
-              to="/recipes"
-              onClick={closeMobileMenu}
-              className={(state) => `block ${getNavLinkClass(state)}`}
-            >
-              Recipes
-            </NavLink>
+            {navigationItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/' || item.to === '/dashboard'}
+                onClick={closeMobileMenu}
+                className={(state) => `block ${getNavLinkClass(state)}`}
+              >
+                {item.label}
+                {item.countKey && (
+                  <span
+                    className={`ml-1 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
+                      navCounts?.[item.countKey] == null ||
+                      navCounts[item.countKey] === 0
+                        ? 'bg-background text-muted'
+                        : 'bg-butter/35 text-text'
+                    }`}
+                  >
+                    <CountUp value={navCounts?.[item.countKey] ?? undefined} />
+                  </span>
+                )}
+              </NavLink>
+            ))}
           </nav>
 
           <div>{renderAuthAction()}</div>

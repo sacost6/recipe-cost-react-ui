@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Button from '../../../components/Button';
+import { formatQuantity } from '../../ingredients/utils/formatters';
 import { searchKrogerProducts } from '../api/kroger_api';
 import { listStoreLocations } from '../api/store_locations_api';
 import type { StoreLocation } from '../types/storeLocationTypes';
@@ -82,7 +83,7 @@ export default function ProductForm({
   onSubmit,
   units,
   unitReady,
-  submitLabel = 'Save Product',
+  submitLabel = 'Save product',
   onCancel,
 }: ProductFormProps) {
   const [productName, setProductName] = useState(
@@ -90,9 +91,13 @@ export default function ProductForm({
   );
 
   const [brand, setBrand] = useState(initialValues?.brand ?? '');
-  const [packageQuantity, setPackageQuantity] = useState(
-    initialValues?.packageQuantity ?? '',
-  );
+  const [packageQuantity, setPackageQuantity] = useState(() => {
+    const initialQuantity = initialValues?.packageQuantity;
+    if (initialQuantity === undefined) return '';
+
+    const quantity = Number(initialQuantity);
+    return Number.isFinite(quantity) ? String(quantity) : initialQuantity;
+  });
   const [selectedUnitId, setSelectedUnitId] = useState(
     initialValues ? String(initialValues.packageUnitId) : '',
   );
@@ -100,9 +105,8 @@ export default function ProductForm({
   const productNameId = useId();
   const suggestionsId = useId();
   const [krogerStores, setKrogerStores] = useState<StoreLocation[]>([]);
-  const [isLoadingKrogerStores, setIsLoadingKrogerStores] = useState(
-    !initialValues,
-  );
+  const [isLoadingKrogerStores, setIsLoadingKrogerStores] =
+    useState(!initialValues);
   const [krogerStoreError, setKrogerStoreError] = useState<string | null>(null);
   const [selectedKrogerStoreId, setSelectedKrogerStoreId] = useState('');
   const [krogerSuggestions, setKrogerSuggestions] = useState<
@@ -122,6 +126,21 @@ export default function ProductForm({
   const [formError, setFormError] = useState<string | null>(null);
 
   const disabled = isSubmitting || !unitReady || units.length === 0;
+  const selectedPackageUnit = units.find(
+    (unit) => unit.unitId === Number(selectedUnitId),
+  );
+  const packageQuantityNumber = Number(packageQuantity);
+  const packageBaseQuantity = selectedPackageUnit
+    ? packageQuantityNumber * Number(selectedPackageUnit.conversionToBase)
+    : null;
+  const packageBaseLabel =
+    selectedPackageUnit?.unitType === 'weight'
+      ? 'g'
+      : selectedPackageUnit?.unitType === 'volume'
+        ? 'mL'
+        : selectedPackageUnit?.unitType === 'count'
+          ? 'ea'
+          : null;
 
   useEffect(() => {
     if (initialValues) return;
@@ -330,7 +349,7 @@ export default function ProductForm({
 
       <fieldset disabled={disabled} className="space-y-4">
         {!initialValues && (
-          <section className="space-y-3 rounded-lg border border-border p-4">
+          <section className="space-y-3 border-b border-border pb-4">
             <div>
               <h3 className="font-semibold text-text">Find a Kroger product</h3>
               <p className="text-sm text-muted">
@@ -344,14 +363,24 @@ export default function ProductForm({
                 Loading mapped Kroger stores...
               </p>
             ) : krogerStoreError ? (
-              <p role="status" className="text-sm text-muted">
-                {krogerStoreError}
-              </p>
+              <div className="space-y-2">
+                <p role="alert" className="text-sm text-muted">
+                  {krogerStoreError}
+                </p>
+                <Button to="/stores" variant="secondary" className="px-4 py-2">
+                  Open stores
+                </Button>
+              </div>
             ) : krogerStores.length === 0 ? (
-              <p className="text-sm text-muted">
-                Map one of your saved store locations to Kroger to get product
-                recommendations and prices.
-              </p>
+              <div className="space-y-3">
+                <p className="text-sm text-muted">
+                  Add or map a saved store to Kroger to get product
+                  recommendations and prices.
+                </p>
+                <Button to="/stores" variant="secondary" className="px-4 py-2">
+                  Add or map a store
+                </Button>
+              </div>
             ) : (
               <>
                 <label className="block">
@@ -394,152 +423,168 @@ export default function ProductForm({
           </section>
         )}
 
-        <div className="block">
-          <label htmlFor={productNameId} className="mb-1 block text-sm">
-            Product name
-          </label>
-          <input
-            id={productNameId}
-            required
-            type="text"
-            maxLength={150}
-            placeholder="e.g. 2% Milk"
-            value={productName}
-            aria-autocomplete="list"
-            aria-haspopup="listbox"
-            aria-expanded={krogerSuggestions.length > 0 || isSearchingKroger}
-            aria-controls={suggestionsId}
-            onChange={(event) => {
-              setProductName(event.target.value);
-              setSelectedKrogerProduct(null);
-              setKrogerSuggestions([]);
-              setKrogerSearchError(null);
-              setLastSearchedKrogerTerm(null);
-              setIsSearchingKroger(false);
-            }}
-            className={inputClassName}
-          />
-          {isSearchingKroger && (
-            <span role="status" className="mt-1 block text-sm text-muted">
-              Searching Kroger...
-            </span>
-          )}
-          {krogerSearchError && (
-            <span role="status" className="mt-1 block text-sm text-muted">
-              {krogerSearchError}
-            </span>
-          )}
-          {krogerSuggestions.length > 0 && (
-            <ul
-              id={suggestionsId}
-              role="listbox"
-              className="mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-surface shadow-lg"
-            >
-              {krogerSuggestions.map((suggestion, index) => (
-                <li key={`${suggestion.upc ?? suggestion.productName}-${index}`}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected="false"
-                    onClick={() => selectKrogerProduct(suggestion)}
-                    className="w-full border-b border-border px-3 py-2 text-left last:border-b-0 hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
-                  >
-                    <span className="block font-medium text-text">
-                      {suggestion.productName}
-                    </span>
-                    <span className="block text-sm text-muted">
-                      {[suggestion.brand, suggestion.packageSize]
-                        .filter(Boolean)
-                        .join(' · ') || 'Package details unavailable'}
-                    </span>
-                    <span className="block text-sm text-text">
-                      {suggestion.currentPrice
-                        ? suggestion.promoPrice
-                          ? `Sale $${suggestion.promoPrice} · regular $${suggestion.regularPrice ?? '—'}`
-                          : `$${suggestion.currentPrice}`
-                        : 'Price unavailable'}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {lastSearchedKrogerTerm === productName.trim() &&
-            krogerSuggestions.length === 0 &&
-            !isSearchingKroger && (
-              <span className="mt-1 block text-sm text-muted">
-                No Kroger products found for this search.
-              </span>
-            )}
-        </div>
-
-        <label className="block">
-          <span className="mb-1 block text-sm">Brand (optional)</span>
-          <input
-            type="text"
-            maxLength={100}
-            value={brand}
-            placeholder="e.g. Fairlife"
-            onChange={(event) => {
-              setBrand(event.target.value);
-              setSelectedKrogerProduct(null);
-            }}
-            className={inputClassName}
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block min-w-0">
-            <span className="mb-1 block text-sm">Package quantity</span>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="block min-w-0">
+            <label htmlFor={productNameId} className="mb-1 block text-sm">
+              Product name
+            </label>
             <input
+              id={productNameId}
               required
               type="text"
-              inputMode="decimal"
-              maxLength={13}
-              value={packageQuantity}
-              placeholder="e.g. 1"
+              maxLength={150}
+              placeholder="e.g. 2% milk"
+              value={productName}
+              aria-autocomplete="list"
+              aria-haspopup="listbox"
+              aria-expanded={krogerSuggestions.length > 0 || isSearchingKroger}
+              aria-controls={suggestionsId}
               onChange={(event) => {
-                setPackageQuantity(event.target.value);
+                setProductName(event.target.value);
+                setSelectedKrogerProduct(null);
+                setKrogerSuggestions([]);
+                setKrogerSearchError(null);
+                setLastSearchedKrogerTerm(null);
+                setIsSearchingKroger(false);
+              }}
+              className={inputClassName}
+            />
+          </div>
+          <label className="block min-w-0">
+            <span className="mb-1 block text-sm">Brand (optional)</span>
+            <input
+              type="text"
+              maxLength={100}
+              value={brand}
+              placeholder="e.g. Fairlife"
+              onChange={(event) => {
+                setBrand(event.target.value);
                 setSelectedKrogerProduct(null);
               }}
               className={inputClassName}
             />
           </label>
+        </div>
 
+        {(isSearchingKroger ||
+          krogerSearchError ||
+          (lastSearchedKrogerTerm === productName.trim() &&
+            krogerSuggestions.length === 0)) && (
+          <p role="status" className="text-sm text-muted">
+            {isSearchingKroger
+              ? 'Searching Kroger…'
+              : (krogerSearchError ??
+                'No Kroger products found for this search.')}
+          </p>
+        )}
+        {krogerSuggestions.length > 0 && (
+          <ul
+            id={suggestionsId}
+            role="listbox"
+            className="max-h-64 overflow-y-auto divide-y divide-border rounded-lg border border-border bg-surface"
+          >
+            {krogerSuggestions.map((suggestion, index) => (
+              <li key={`${suggestion.upc ?? suggestion.productName}-${index}`}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected="false"
+                  onClick={() => selectKrogerProduct(suggestion)}
+                  className="w-full px-3 py-2 text-left hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+                >
+                  <span className="block font-medium text-text">
+                    {suggestion.productName}
+                  </span>
+                  <span className="block text-sm text-muted">
+                    {[suggestion.brand, suggestion.packageSize]
+                      .filter(Boolean)
+                      .join(' · ') || 'Package details unavailable'}
+                  </span>
+                  <span className="block font-mono text-sm tabular-nums text-text">
+                    {suggestion.currentPrice
+                      ? suggestion.promoPrice
+                        ? `Sale $${suggestion.promoPrice} · regular $${suggestion.regularPrice ?? '—'}`
+                        : `$${suggestion.currentPrice}`
+                      : 'Price unavailable'}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="min-w-0 sm:col-span-2">
+            <span className="mb-1 block text-sm">Package size</span>
+            <div className="grid grid-cols-[1fr_1fr] overflow-hidden rounded-lg border border-input-border bg-surface focus-within:ring-2 focus-within:ring-primary">
+              <input
+                required
+                type="text"
+                inputMode="decimal"
+                maxLength={13}
+                value={packageQuantity}
+                placeholder="e.g. 16"
+                aria-label="Package quantity"
+                onChange={(event) => {
+                  setPackageQuantity(event.target.value);
+                  setSelectedKrogerProduct(null);
+                }}
+                className="min-w-0 border-0 bg-transparent px-3 py-2 text-text placeholder:text-muted focus:outline-none focus:ring-0"
+              />
+              <select
+                required
+                aria-label="Package unit"
+                value={selectedUnitId}
+                onChange={(event) => {
+                  setSelectedUnitId(event.target.value);
+                  setSelectedKrogerProduct(null);
+                }}
+                className={`min-w-0 border-0 border-l border-border bg-transparent px-3 py-2 focus:outline-none focus:ring-0 ${!selectedUnitId ? 'text-muted' : 'text-text'}`}
+              >
+                <option value="">Unit</option>
+                {units.map((unit) => (
+                  <option key={unit.unitId} value={unit.unitId}>
+                    {unit.abbreviation}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {selectedPackageUnit &&
+              packageBaseQuantity !== null &&
+              Number.isFinite(packageBaseQuantity) &&
+              packageBaseLabel && (
+                <span className="mt-1 block font-mono text-xs tabular-nums text-muted">
+                  ={' '}
+                  {packageBaseQuantity.toLocaleString('en-US', {
+                    maximumFractionDigits: 2,
+                  })}{' '}
+                  {packageBaseLabel}
+                </span>
+              )}
+          </div>
           <label className="block min-w-0">
-            <span className="mb-1 block text-sm">Package unit</span>
-            <select
-              required
-              value={selectedUnitId}
+            <span className="mb-1 block text-sm">UPC (optional)</span>
+            <input
+              type="text"
+              maxLength={20}
+              value={upc}
+              placeholder="e.g. 012345678905"
               onChange={(event) => {
-                setSelectedUnitId(event.target.value);
+                setUpc(event.target.value);
                 setSelectedKrogerProduct(null);
               }}
               className={inputClassName}
-            >
-              <option value="">Select a unit</option>
-
-              {units.map((unit) => (
-                <option key={unit.unitId} value={unit.unitId}>
-                  {unit.name} ({unit.abbreviation})
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </div>
-        <label className="block">
-          <span className="mb-1 block text-sm">UPC (optional)</span>
-          <input
-            type="text"
-            maxLength={20}
-            value={upc}
-            placeholder="e.g. 012345678905"
-            onChange={(event) => {
-              setUpc(event.target.value);
-              setSelectedKrogerProduct(null);
-            }}
-            className={inputClassName}
-          />
-        </label>
+        {selectedPackageUnit?.abbreviation.toLowerCase() === 'g' &&
+          packageQuantityNumber > 0 &&
+          packageQuantityNumber <= 1 && (
+            <p className="rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-950">
+              {formatQuantity(packageQuantityNumber)} g is very small. Did you
+              mean 1 lb?
+            </p>
+          )}
       </fieldset>
 
       {formError && (
@@ -548,7 +593,7 @@ export default function ProductForm({
         </p>
       )}
 
-      <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap justify-end gap-3 rounded-b-xl border-t border-border bg-surface px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap justify-end gap-3 rounded-b-xl border-t border-border bg-surface px-6 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {onCancel && (
           <Button
             type="button"

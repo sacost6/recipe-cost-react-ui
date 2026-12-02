@@ -1,74 +1,96 @@
 import type { ProductPrice } from '../types/productPriceTypes';
+import type { Product, Unit } from '../types/productTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
+import { formatCurrency } from '../../ingredients/utils/formatters';
+import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
 
 interface ProductPriceRowProps {
   price: ProductPrice;
   store?: StoreLocation;
+  product: Product;
+  unit: Unit | undefined;
+  densityGramsPerMl: number | null;
+  previousPrice?: ProductPrice;
   isLatest?: boolean;
+  isNew?: boolean;
 }
 
 const dateFormatter = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
+  month: 'short',
+  day: 'numeric',
 });
 
-function formatPrice(observation: ProductPrice): string {
-  const formatter = new Intl.NumberFormat('en-US', {
+function formatMoney(price: ProductPrice): string {
+  const amount = Number(price.price);
+  if (price.currencyCode === 'USD') return formatCurrency(amount);
+  return `${price.currencyCode} ${new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  });
-
-  return formatter.format(Number(observation.price));
+  }).format(amount)}`;
 }
 
 export default function ProductPriceRow({
   price,
   store,
+  product,
+  unit,
+  densityGramsPerMl,
+  previousPrice,
   isLatest = false,
+  isNew = false,
 }: ProductPriceRowProps) {
+  const difference = previousPrice
+    ? Number(price.price) - Number(previousPrice.price)
+    : 0;
+  const unitPrice = getPackageUnitPrice(
+    price,
+    product,
+    unit,
+    densityGramsPerMl,
+  );
+  const date = new Date(price.recordedAt);
+  const storeName = store?.retailer.name ?? 'Store unavailable';
+  const displayLocation = [store?.city, store?.stateCode]
+    .filter(Boolean)
+    .join(', ');
+
   return (
-    <tr key={price.priceId} className="border-t border-border">
-      <td className="px-4 py-3 font-medium text-text">
-        <span className="whitespace-nowrap">
-          {price.currencyCode} {formatPrice(price)}
+    <li
+      className={`price-row flex flex-wrap items-baseline gap-x-2 gap-y-1 py-2 text-xs sm:text-sm ${
+        isNew ? 'price-row-flash' : ''
+      }`}
+    >
+      <span className="max-w-[40%] shrink-0 truncate text-text">
+        {storeName}
+        {displayLocation ? ` · ${displayLocation}` : ''}
+      </span>
+      <span aria-hidden="true" className="receipt-leader min-w-4" />
+      <time
+        dateTime={price.recordedAt}
+        className="shrink-0 font-mono tabular-nums text-muted"
+      >
+        {dateFormatter.format(date)}
+      </time>
+      <span aria-hidden="true" className="receipt-leader min-w-4" />
+      <span className="shrink-0 font-mono font-medium tabular-nums text-text">
+        {formatMoney(price)}
+      </span>
+      {unitPrice && (
+        <span className="ml-auto shrink-0 font-mono tabular-nums text-olive">
+          {formatUnitPrice(unitPrice)}
         </span>
-        {isLatest && (
-          <span className="mt-1 block text-xs font-medium text-primary">
-            Latest recorded price
-          </span>
-        )}
-        <span className="mt-1 block text-xs text-muted">
-          {price.source === 'kroger' ? 'From Kroger' : 'Entered manually'}
+      )}
+      {previousPrice && difference !== 0 && (
+        <span
+          aria-label={difference > 0 ? 'Price increased' : 'Price decreased'}
+          className={`shrink-0 font-mono text-xs ${
+            difference > 0 ? 'text-primary' : 'text-olive'
+          }`}
+        >
+          {difference > 0 ? '↑' : '↓'}
         </span>
-      </td>
-
-      <td className="px-4 py-3 text-muted">
-        {store ? (
-          <>
-            <div className="font-medium text-text">{store.retailer.name}</div>
-            <div>
-              {store.addressLine1}
-              {store.addressLine2 ? `, ${store.addressLine2}` : ''}
-            </div>
-
-            <div>
-              {store.city}
-              {store.stateCode ? `, ${store.stateCode}` : ''}
-              {store.postalCode ? ` ${store.postalCode}` : ''}
-            </div>
-
-            {store.storeNumber && <div>Store {store.storeNumber}</div>}
-          </>
-        ) : (
-          'Store location unavailable'
-        )}
-      </td>
-
-      <td className="px-4 py-3 text-muted">
-        <time dateTime={price.recordedAt}>
-          {dateFormatter.format(new Date(price.recordedAt))}
-        </time>
-      </td>
-    </tr>
+      )}
+      {isLatest && <span className="sr-only">Latest recorded price</span>}
+    </li>
   );
 }

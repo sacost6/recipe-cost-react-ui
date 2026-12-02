@@ -1,77 +1,111 @@
 import { useId } from 'react';
 import type { ProductPrice } from '../types/productPriceTypes';
+import type { Product, Unit } from '../types/productTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
 import ProductPriceRow from './ProductPriceRow';
 
 interface ProductPriceListProps {
   prices: ProductPrice[];
   stores: StoreLocation[];
+  product: Product;
+  unit: Unit | undefined;
+  densityGramsPerMl: number | null;
+  newPriceId: string | null;
 }
 
 export default function ProductPriceList({
   prices,
   stores,
+  product,
+  unit,
+  densityGramsPerMl,
+  newPriceId,
 }: ProductPriceListProps) {
   const headingId = useId();
   const sortedPrices = [...prices].sort(
     (first, second) =>
-      new Date(second.recordedAt).getTime() -
-      new Date(first.recordedAt).getTime(),
+      Date.parse(second.recordedAt) - Date.parse(first.recordedAt),
   );
-
   const storesById = new Map(
     stores.map((store) => [store.storeLocationId, store]),
   );
+  const sparklineStoreId = sortedPrices[0]?.storeLocationId;
+  const sparklinePrices = sparklineStoreId
+    ? sortedPrices
+        .filter((price) => price.storeLocationId === sparklineStoreId)
+        .slice(0, 10)
+        .reverse()
+    : [];
+  const sparklineValues = sparklinePrices.map((price) => Number(price.price));
+  const min = Math.min(...sparklineValues);
+  const max = Math.max(...sparklineValues);
+  const spread = max - min || 1;
+  const sparklinePoints = sparklineValues
+    .map((value, index) => {
+      const x =
+        sparklineValues.length < 2
+          ? 60
+          : (index / (sparklineValues.length - 1)) * 120;
+      const y = 30 - ((value - min) / spread) * 24;
+      return `${x},${y}`;
+    })
+    .join(' ');
 
   return (
-    <section
-      aria-labelledby={headingId}
-      className="w-full min-w-0 max-w-full space-y-3"
-    >
-      <div>
-        <h3 id={headingId} className="font-semibold text-text">
+    <section aria-labelledby={headingId} className="space-y-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 id={headingId} className="font-mono text-xs text-muted">
           Price history
         </h3>
-        {prices.length > 0 && (
-          <p className="text-sm text-muted">Newest observations first.</p>
+        {sparklineValues.length >= 3 && (
+          <svg
+            aria-label="Recent package price trend"
+            role="img"
+            viewBox="0 0 120 36"
+            className="h-9 w-28 text-primary"
+          >
+            <polyline
+              points={sparklinePoints}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         )}
       </div>
 
-      {prices.length === 0 ? (
-        <p className="text-sm text-muted">No prices recorded yet.</p>
-      ) : (
-        <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[32rem] text-left text-sm">
-            <caption className="sr-only">
-              Recorded package prices by store and date, newest first
-            </caption>
-
-            <thead className="bg-background text-xs uppercase text-muted">
-              <tr>
-                <th scope="col" className="px-4 py-3">
-                  Package Price
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Store Location
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Recorded
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {sortedPrices.map((price, index) => (
-                <ProductPriceRow
-                  key={price.priceId}
-                  price={price}
-                  store={storesById.get(price.storeLocationId)}
-                  isLatest={index === 0}
-                />
-              ))}
-            </tbody>
-          </table>
+      {sortedPrices.length === 0 ? (
+        <div className="rounded-md border border-dashed border-border px-3 py-3 text-sm text-muted">
+          <span className="font-mono text-xs">— — — — —</span>
+          <p className="mt-1">Your first price will show up here.</p>
         </div>
+      ) : (
+        <ul className="divide-y divide-border">
+          {sortedPrices.map((price, index) => {
+            const previous = sortedPrices
+              .slice(index + 1)
+              .find(
+                (candidate) =>
+                  candidate.storeLocationId === price.storeLocationId,
+              );
+
+            return (
+              <ProductPriceRow
+                key={price.priceId}
+                price={price}
+                store={storesById.get(price.storeLocationId)}
+                product={product}
+                unit={unit}
+                densityGramsPerMl={densityGramsPerMl}
+                previousPrice={previous}
+                isLatest={index === 0}
+                isNew={price.priceId === newPriceId}
+              />
+            );
+          })}
+        </ul>
       )}
     </section>
   );

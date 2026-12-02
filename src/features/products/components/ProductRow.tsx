@@ -4,11 +4,13 @@ import DeleteButton from '../../../components/DeleteButton';
 import ExpandableRowToggleButton from '../../../components/ExpandableRowToggleButton';
 import type { Product } from '../types/productTypes';
 import { getExpandableTableRowProps } from '../../../lib/expandableTableRow';
+import { formatQuantity } from '../../ingredients/utils/formatters';
 export interface ProductRowProps {
   product: Product;
   showActions: boolean;
   isExpanded: boolean;
   panelId: string;
+  priceCount: number;
   hidden?: boolean;
   disabled?: boolean;
   unitLabel: string;
@@ -23,6 +25,7 @@ export default function ProductRow({
   showActions,
   isExpanded,
   panelId,
+  priceCount,
   hidden = false,
   disabled = false,
   onEdit,
@@ -60,7 +63,7 @@ export default function ProductRow({
           <ExpandableRowToggleButton
             isExpanded={isExpanded}
             panelId={panelId}
-            label={`details for ${product.productName}`}
+            label={`price history for ${product.productName}`}
             disabled={isDisabled}
             onToggle={onProductToggle}
           >
@@ -71,12 +74,15 @@ export default function ProductRow({
               <span className="block text-sm text-muted">
                 {product.brand ?? 'No brand specified'}
               </span>
+              <span className="block font-mono text-xs text-muted">
+                {priceCount} {priceCount === 1 ? 'price' : 'prices'}
+              </span>
             </span>
           </ExpandableRowToggleButton>
         </td>
 
         <td className="px-4 py-3 text-muted">
-          {product.packageQuantity} {unitLabel}
+          {formatQuantity(Number(product.packageQuantity))} {unitLabel}
         </td>
 
         <td className="px-4 py-3 text-muted">
@@ -91,7 +97,7 @@ export default function ProductRow({
                   type="button"
                   variant="plain"
                   className="inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-slate-100 hover:text-text"
-                  disabled={isDeleting}
+                  disabled={isDisabled}
                   aria-label={`Edit ${product.productName}`}
                   onClick={() => onEdit(product)}
                 >
@@ -103,7 +109,7 @@ export default function ProductRow({
                 <div className={onEdit ? 'border-l border-border pl-3' : ''}>
                   <DeleteButton
                     itemName={product.productName}
-                    disabled={isDeleting}
+                    disabled={isDisabled}
                     onDelete={handleDelete}
                   />
                 </div>

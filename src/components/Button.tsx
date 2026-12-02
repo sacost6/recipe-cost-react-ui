@@ -58,8 +58,8 @@ export default function Button(props: ButtonProps) {
   const combinedClasses = [
     variant === 'plain' ? '' : baseStyles,
     variants[variant],
-    'disabled:opacity-50 disabled:pointer-events-none',
-    disabled ? 'opacity-50 cursor-not-allowed pointer-events-none' : '',
+    'disabled:cursor-not-allowed disabled:opacity-75',
+    disabled ? 'cursor-not-allowed opacity-75' : '',
     className,
   ]
     .filter(Boolean)

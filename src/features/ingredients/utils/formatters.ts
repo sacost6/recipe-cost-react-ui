@@ -5,8 +5,7 @@ const currencyFormatter = new Intl.NumberFormat('en-US', {
 
 const quantityFormatter = new Intl.NumberFormat('en-US', {
   style: 'decimal',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
+  maximumFractionDigits: 4,
 });
 
 export function formatCurrency(value: number): string {

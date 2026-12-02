@@ -4,6 +4,7 @@ import { listStoreLocations } from '../../products/api/store_locations_api';
 import type { StoreLocation } from '../../products/types/storeLocationTypes';
 import { getRecipePricing } from '../api';
 import type { Recipe, RecipePricing } from '../types';
+import { formatQuantity } from '../../ingredients/utils/formatters';
 
 interface RecipePricingPaneProps {
   recipe: Recipe;
@@ -12,7 +13,8 @@ interface RecipePricingPaneProps {
 const issueLabels = {
   missing_product: 'No product is linked to this ingredient.',
   missing_price: 'No price is recorded for this store.',
-  missing_conversion: 'The recipe amount cannot be converted to a package unit.',
+  missing_conversion:
+    'The recipe amount cannot be converted to a package unit.',
 };
 
 function storeLabel(store: StoreLocation): string {
@@ -44,7 +46,9 @@ export default function RecipePricingPane({ recipe }: RecipePricingPaneProps) {
       .then((loadedStores) => {
         if (ignore) return;
         setStores(loadedStores);
-        setStoreLocationId((current) => current || loadedStores[0]?.storeLocationId || '');
+        setStoreLocationId(
+          (current) => current || loadedStores[0]?.storeLocationId || '',
+        );
       })
       .catch((error: unknown) => {
         if (!ignore) {
@@ -101,7 +105,9 @@ export default function RecipePricingPane({ recipe }: RecipePricingPaneProps) {
           Loading store locations...
         </p>
       ) : loadError ? (
-        <p role="alert" className="text-sm text-red-700">{loadError}</p>
+        <p role="alert" className="text-sm text-red-700">
+          {loadError}
+        </p>
       ) : stores.length === 0 ? (
         <p className="text-sm text-muted">
           Add a store location and record product prices to calculate this
@@ -128,7 +134,10 @@ export default function RecipePricingPane({ recipe }: RecipePricingPaneProps) {
               className="w-full rounded-lg border border-input-border bg-white px-3 py-2.5 text-sm text-text"
             >
               {stores.map((store) => (
-                <option key={store.storeLocationId} value={store.storeLocationId}>
+                <option
+                  key={store.storeLocationId}
+                  value={store.storeLocationId}
+                >
                   {storeLabel(store)}
                 </option>
               ))}
@@ -145,7 +154,9 @@ export default function RecipePricingPane({ recipe }: RecipePricingPaneProps) {
       )}
 
       {pricingError && (
-        <p role="alert" className="text-sm text-red-700">{pricingError}</p>
+        <p role="alert" className="text-sm text-red-700">
+          {pricingError}
+        </p>
       )}
 
       {pricing && (
@@ -188,7 +199,7 @@ export default function RecipePricingPane({ recipe }: RecipePricingPaneProps) {
                   <p className="font-medium text-text">
                     {line.ingredientName}
                     <span className="ml-2 text-sm font-normal text-muted">
-                      {line.quantity} {line.unit}
+                      {formatQuantity(Number(line.quantity))} {line.unit}
                     </span>
                   </p>
                   {line.productName && (

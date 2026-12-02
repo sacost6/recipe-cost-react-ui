@@ -5,6 +5,8 @@ import { useIngredientContext } from '../IngredientsContext';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import IngredientForm from '../components/IngredientForm';
+import { useProductContext } from '../../products/ProductContext';
+import { useIngredientPriceOverview } from '../hooks/useIngredientPriceOverview';
 import type {
   IngredientCategory,
   CreateIngredientInput,
@@ -21,6 +23,7 @@ export default function IngredientsPage() {
     refreshIngredients,
     updateIngredient,
   } = useIngredientContext();
+  const { products, units } = useProductContext();
 
   const [categories, setCategories] = useState<IngredientCategory[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
@@ -84,6 +87,11 @@ export default function IngredientsPage() {
   }
 
   const navigate = useNavigate();
+  const priceOverview = useIngredientPriceOverview(
+    ingredients,
+    products,
+    units,
+  );
 
   async function handleSubmit(input: CreateIngredientInput): Promise<void> {
     const saved = editingIngredient
@@ -105,11 +113,22 @@ export default function IngredientsPage() {
   const showList = ingredients.length > 0 || (!isLoading && error === null);
 
   return (
-    <main className="w-full min-w-0 max-w-full space-y-8 py-6">
+    <main className="w-full min-w-0 max-w-full space-y-6 py-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold text-text">Ingredients</h1>
-          <p className="text-sm text-muted">
+          <h1 className="mb-1 mt-0 font-serif text-4xl font-medium tracking-[-0.03em] text-text">
+            Ingredients
+          </h1>
+          <p className="font-mono text-xs text-muted sm:text-sm">
+            {ingredients.length}{' '}
+            {ingredients.length === 1 ? 'ingredient' : 'ingredients'} ·{' '}
+            {priceOverview.isLoading
+              ? 'loading prices'
+              : priceOverview.error
+                ? 'prices unavailable'
+                : `${priceOverview.pricedIngredientCount} priced`}
+          </p>
+          <p className="mt-2 text-sm text-muted">
             Open an ingredient to manage its products and purchase prices.
           </p>
         </div>
@@ -185,28 +204,38 @@ export default function IngredientsPage() {
         </section>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="w-full min-w-0 sm:flex-1">
-          <label
-            htmlFor="ingredient-search"
-            className="block text-sm font-medium"
-          >
+          <label htmlFor="ingredient-search" className="sr-only">
             Search ingredients
           </label>
-          <input
-            id="ingredient-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name"
-            className="mt-1 w-full rounded-lg border border-input-border bg-surface px-3 py-2 placeholder:text-muted"
-          />
+          <div className="relative">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+            >
+              <circle cx="10.8" cy="10.8" r="6.5" />
+              <path d="m16 16 4 4" />
+            </svg>
+            <input
+              id="ingredient-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search ingredients"
+              className="h-11 w-full rounded-lg border border-input-border bg-surface pl-10 pr-3 placeholder:text-muted"
+            />
+          </div>
         </div>
 
         <div className="w-full min-w-0 sm:w-56 sm:shrink-0">
           <label
             htmlFor="ingredient-category-filter"
-            className="block text-sm font-medium"
+            className="mb-1.5 block text-sm font-medium text-text"
           >
             Category
           </label>
@@ -215,7 +244,7 @@ export default function IngredientsPage() {
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
             disabled={!categoriesReady}
-            className="mt-1 w-full rounded-lg border border-input-border bg-surface px-3 py-2"
+            className="h-11 w-full rounded-lg border border-input-border bg-surface px-3 py-2"
           >
             <option value="">All categories</option>
             {categories.map((category) => (
@@ -241,6 +270,10 @@ export default function IngredientsPage() {
           ingredients={ingredients}
           search={search}
           categoryFilter={categoryFilter}
+          priceCountByIngredient={priceOverview.priceCountByIngredient}
+          bestPriceByIngredient={priceOverview.bestPriceByIngredient}
+          priceOverviewLoading={priceOverview.isLoading}
+          priceOverviewError={priceOverview.error}
           disabled={showIngredientForm || isLoading}
           onEdit={handleEdit}
           onDelete={handleDelete}

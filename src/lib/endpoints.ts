@@ -54,6 +54,7 @@ export const endpoints = {
     list: RETAILERS,
   },
   productPrices: {
+    list: PRODUCT_PRICES,
     create: PRODUCT_PRICES,
   },
   categories: {

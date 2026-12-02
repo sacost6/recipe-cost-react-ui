@@ -14,4 +14,5 @@ export interface CreateProductPriceInput {
   storeLocationId: string;
   currencyCode: string;
   source?: 'manual' | 'kroger';
+  recordedAt?: string;
 }

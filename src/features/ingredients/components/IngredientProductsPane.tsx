@@ -1,4 +1,5 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Button from '../../../components/Button';
 import type { Ingredient } from '../types';
 import { useProductContext } from '../../products/ProductContext';
@@ -16,10 +17,14 @@ type ProductAction =
 
 interface IngredientProductsPaneProps {
   ingredient: Ingredient;
+  priceCountByProduct?: ReadonlyMap<string, number>;
+  onPriceSaved?: () => void;
 }
 
 export default function IngredientProductsPane({
   ingredient,
+  priceCountByProduct = new Map(),
+  onPriceSaved,
 }: IngredientProductsPaneProps) {
   const headingId = useId();
   const {
@@ -38,6 +43,9 @@ export default function IngredientProductsPane({
   const [expandingProductId, setExpandingProductId] = useState<string | null>(
     null,
   );
+  const [priceCountOverrides, setPriceCountOverrides] = useState<
+    Map<string, number>
+  >(() => new Map());
 
   const showProductForm = action?.type === 'create' || action?.type === 'edit';
 
@@ -52,9 +60,13 @@ export default function IngredientProductsPane({
     (product) => product.ingredientId === ingredient.ingredientId,
   );
 
-  const priceProduct = ingredientProducts.find(
-    (product) => product.productId === expandingProductId,
-  );
+  const displayedPriceCounts = useMemo(() => {
+    const merged = new Map(priceCountByProduct);
+    for (const [productId, count] of priceCountOverrides) {
+      merged.set(productId, count);
+    }
+    return merged;
+  }, [priceCountByProduct, priceCountOverrides]);
   const canStartAction = action === null && !isLoading && error === null;
 
   function openAction(next: ProductAction): void {
@@ -96,13 +108,13 @@ export default function IngredientProductsPane({
   return (
     <section className="space-y-4" aria-labelledby={headingId}>
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 id={headingId} className="mb-0 text-base font-semibold text-text">
-          Your Products for {ingredient.name}
+        <h2 id={headingId} className="mb-0 font-serif text-2xl text-text">
+          Products
         </h2>
 
         <Button
           type="button"
-          disabled={!canStartAction}
+          disabled={!canStartAction || expandingProductId !== null}
           onClick={() => openAction({ type: 'create' })}
         >
           Add product
@@ -127,53 +139,93 @@ export default function IngredientProductsPane({
         disabled={showProductForm || isLoading || error !== null}
         expandedProductId={expandingProductId}
         onRetry={refreshProducts}
-        onEdit={
-          canStartAction
-            ? (product) => openAction({ type: 'edit', product })
-            : undefined
-        }
-        onDelete={canStartAction ? handleDelete : undefined}
+        onEdit={(product) => {
+          if (canStartAction) openAction({ type: 'edit', product });
+        }}
+        onDelete={handleDelete}
         onProductToggle={handleProductToggle}
+        priceCountByProduct={displayedPriceCounts}
+        renderExpanded={(product) => (
+          <ProductPricesPane
+            key={product.productId}
+            product={product}
+            onPriceSaved={() => {
+              setPriceCountOverrides((current) => {
+                const next = new Map(current);
+                next.set(
+                  product.productId,
+                  (displayedPriceCounts.get(product.productId) ?? 0) + 1,
+                );
+                return next;
+              });
+              onPriceSaved?.();
+            }}
+          />
+        )}
       />
 
-      {action?.type === 'create' && (
-        <CreateProductPanel
-          ingredientId={ingredient.ingredientId}
-          onCreated={(product, priceMessage) => {
-            setAction(null);
-            setMessage(
-              `Added ${product.productName}.${priceMessage ? ` ${priceMessage}` : ''}`,
-            );
-          }}
-          onCancel={() => setAction(null)}
-        />
-      )}
-
-      {action?.type === 'edit' && (
-        <ProductForm
-          key={`${action.product.productId}:${action.product.version}`}
-          ingredientId={ingredient.ingredientId}
-          initialValues={action.product}
-          units={units}
-          unitReady={!isLoading && error === null}
-          onSubmit={handleUpdate}
-          submitLabel="Save Changes"
-          onCancel={() => setAction(null)}
-        />
-      )}
-
-      {priceProduct && !showProductForm && (
-        <div
-          id={`product-details-${priceProduct.productId}`}
-          className="w-full min-w-0"
-        >
-          <ProductPricesPane
-            key={priceProduct.productId}
-            product={priceProduct}
-            onClose={() => setExpandingProductId(null)}
-          />
-        </div>
-      )}
+      {showProductForm &&
+        createPortal(
+          <div className="fixed inset-0 z-[70] flex justify-end">
+            <button
+              type="button"
+              aria-label="Close product form"
+              onClick={() => setAction(null)}
+              className="absolute inset-0 bg-ink/35"
+            />
+            <aside
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="product-drawer-heading"
+              className="relative z-10 flex h-full w-full max-w-[40rem] flex-col overflow-y-auto bg-background shadow-2xl"
+            >
+              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface px-5 py-4 sm:px-7">
+                <h2
+                  id="product-drawer-heading"
+                  className="mb-0 mt-0 font-serif text-2xl text-text"
+                >
+                  {action?.type === 'edit' ? 'Edit product' : 'Add product'}
+                </h2>
+                <Button
+                  type="button"
+                  variant="plain"
+                  aria-label="Close product form"
+                  onClick={() => setAction(null)}
+                  className="rounded-full px-3 py-2 text-muted hover:bg-background hover:text-text"
+                >
+                  ×
+                </Button>
+              </header>
+              <div className="p-5 sm:p-7">
+                {action?.type === 'create' && (
+                  <CreateProductPanel
+                    ingredientId={ingredient.ingredientId}
+                    onCreated={(product, priceMessage) => {
+                      setAction(null);
+                      setMessage(
+                        `Added ${product.productName}.${priceMessage ? ` ${priceMessage}` : ''}`,
+                      );
+                    }}
+                    onCancel={() => setAction(null)}
+                  />
+                )}
+                {action?.type === 'edit' && (
+                  <ProductForm
+                    key={`${action.product.productId}:${action.product.version}`}
+                    ingredientId={ingredient.ingredientId}
+                    initialValues={action.product}
+                    units={units}
+                    unitReady={!isLoading && error === null}
+                    onSubmit={handleUpdate}
+                    submitLabel="Save product"
+                    onCancel={() => setAction(null)}
+                  />
+                )}
+              </div>
+            </aside>
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }
