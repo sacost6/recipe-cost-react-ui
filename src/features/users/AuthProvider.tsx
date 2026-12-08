@@ -1,7 +1,18 @@
 import { useState, useCallback, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import type { User, LoginInput, RegisterInput } from './types';
-import { loginUser, registerUser, logoutUser, getCurrentUser } from './api';
+import type {
+  ChangePasswordInput,
+  User,
+  LoginInput,
+  RegisterInput,
+} from './types';
+import {
+  changePasswordUser,
+  loginUser,
+  registerUser,
+  logoutUser,
+  getCurrentUser,
+} from './api';
 import { AuthContext } from './AuthContext';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -19,6 +30,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const newUser = await registerUser(input);
     setUser(newUser);
     setError(null);
+  };
+
+  const changePassword = async (
+    input: ChangePasswordInput,
+  ): Promise<void> => {
+    await changePasswordUser(input);
   };
 
   const logout = async (): Promise<void> => {
@@ -81,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         register,
+        changePassword,
       }}
     >
       {children}

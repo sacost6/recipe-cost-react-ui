@@ -1,5 +1,10 @@
 import { apiRequest, ApiError } from '../../lib/http';
-import type { User, LoginInput, RegisterInput } from './types';
+import type {
+  ChangePasswordInput,
+  User,
+  LoginInput,
+  RegisterInput,
+} from './types';
 
 const AUTH_PATH = '/api/auth';
 
@@ -12,6 +17,13 @@ export function loginUser(input: LoginInput): Promise<User> {
 
 export function registerUser(input: RegisterInput): Promise<User> {
   return apiRequest<User>(`${AUTH_PATH}/register`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function changePasswordUser(input: ChangePasswordInput): Promise<void> {
+  return apiRequest<void>(`${AUTH_PATH}/change-password`, {
     method: 'POST',
     body: JSON.stringify(input),
   });

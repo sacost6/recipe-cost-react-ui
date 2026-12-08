@@ -13,6 +13,11 @@ export interface RegisterInput {
   password: string;
 }
 
+export interface ChangePasswordInput {
+  oldPassword: string;
+  newPassword: string;
+}
+
 export interface AuthContexType {
   user: User | null;
   isLoading: boolean;
@@ -20,5 +25,6 @@ export interface AuthContexType {
   refreshUser: () => Promise<void>;
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
+  changePassword: (input: ChangePasswordInput) => Promise<void>;
   logout: () => Promise<void>;
 }
