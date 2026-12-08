@@ -52,6 +52,7 @@ export default function IngredientProductsPane({
 }: IngredientProductsPaneProps) {
   const headingId = useId();
   const sectionRef = useRef<HTMLElement>(null);
+  const hasAppliedInitialExpansion = useRef(false);
   const {
     products,
     units,
@@ -69,6 +70,8 @@ export default function IngredientProductsPane({
   const [expandedProductId, setExpandedProductId] = useState<string | null>(
     null,
   );
+  const [pendingInitialPriceProductId, setPendingInitialPriceProductId] =
+    useState<string | null>(null);
   const [highlightedProductId, setHighlightedProductId] = useState<
     string | null
   >(null);
@@ -96,7 +99,14 @@ export default function IngredientProductsPane({
   );
 
   useEffect(() => {
-    if (isLoading || error !== null || showProductForm) return;
+    if (
+      hasAppliedInitialExpansion.current ||
+      isLoading ||
+      error !== null ||
+      showProductForm
+    ) {
+      return;
+    }
     const targetProductId =
       initialExpandProductId ??
       (openPriceForm ? ingredientProducts[0]?.productId : undefined);
@@ -104,7 +114,9 @@ export default function IngredientProductsPane({
       targetProductId &&
       ingredientProducts.some((product) => product.productId === targetProductId)
     ) {
+      hasAppliedInitialExpansion.current = true;
       setExpandedProductId(targetProductId);
+      if (openPriceForm) setPendingInitialPriceProductId(targetProductId);
     }
   }, [
     error,
@@ -242,10 +254,11 @@ export default function IngredientProductsPane({
             key={product.productId}
             product={product}
             onPriceSaved={() => onPricesChanged?.()}
-            openPriceOnMount={
-              openPriceForm &&
-              product.productId ===
-                (initialExpandProductId ?? ingredientProducts[0]?.productId)
+            openPriceOnMount={pendingInitialPriceProductId === product.productId}
+            onInitialPriceOpen={() =>
+              setPendingInitialPriceProductId((current) =>
+                current === product.productId ? null : current,
+              )
             }
             initialStoreLocationId={initialStoreLocationId}
           />

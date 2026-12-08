@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Button from '../../../components/Button';
+import Drawer from '../../../components/Drawer';
 import { getIngredientDensity } from '../../ingredients/api';
 import { formatQuantity } from '../../ingredients/utils/formatters';
 import type { IngredientDensity } from '../../ingredients/types/densityTypes';
@@ -24,6 +25,7 @@ interface ProductPricesPaneProps {
   product: Product;
   onPriceSaved: () => void;
   openPriceOnMount?: boolean;
+  onInitialPriceOpen?: () => void;
   initialStoreLocationId?: string;
 }
 
@@ -31,10 +33,10 @@ export default function ProductPricesPane({
   product,
   onPriceSaved,
   openPriceOnMount = false,
+  onInitialPriceOpen,
   initialStoreLocationId,
 }: ProductPricesPaneProps) {
   const headingId = useId();
-  const formId = useId();
   const { units } = useProductContext();
   const unit = units.find((item) => item.unitId === product.packageUnitId);
   const productLabel = formatProductLabel(product);
@@ -47,23 +49,8 @@ export default function ProductPricesPane({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [newPriceId, setNewPriceId] = useState<string | null>(null);
-  const [activeForm, setActiveForm] = useState<'price' | null>(
-    openPriceOnMount ? 'price' : null,
-  );
-  const addPriceRef = useRef<HTMLButtonElement>(null);
-  const formRef = useRef<HTMLDivElement>(null);
-  const previousForm = useRef(activeForm);
-
-  useEffect(() => {
-    if (activeForm) {
-      formRef.current?.focus({ preventScroll: true });
-      formRef.current?.scrollIntoView({ block: 'nearest' });
-    } else if (previousForm.current) {
-      addPriceRef.current?.focus({ preventScroll: true });
-    }
-
-    previousForm.current = activeForm;
-  }, [activeForm]);
+  const [isPriceDrawerOpen, setIsPriceDrawerOpen] = useState(false);
+  const hasAutoOpenedPrice = useRef(false);
 
   useEffect(() => {
     if (!successMessage) return;
@@ -122,6 +109,21 @@ export default function ProductPricesPane({
     };
   }, [product.ingredientId]);
 
+  useEffect(() => {
+    if (
+      !openPriceOnMount ||
+      hasAutoOpenedPrice.current ||
+      isLoading ||
+      loadError !== null
+    ) {
+      return;
+    }
+
+    hasAutoOpenedPrice.current = true;
+    setIsPriceDrawerOpen(true);
+    onInitialPriceOpen?.();
+  }, [isLoading, loadError, onInitialPriceOpen, openPriceOnMount]);
+
   function handleRetry(): void {
     setLoadError(null);
     setIsLoading(true);
@@ -135,7 +137,7 @@ export default function ProductPricesPane({
       productId: product.productId,
     });
     setPrices((current) => [saved, ...current]);
-    setActiveForm(null);
+    setIsPriceDrawerOpen(false);
     setNewPriceId(saved.priceId);
     onPriceSaved();
     const unitPrice = getPackageUnitPrice(
@@ -167,18 +169,16 @@ export default function ProductPricesPane({
         </div>
 
         <Button
-          ref={addPriceRef}
           type="button"
-          disabled={isLoading || loadError !== null || activeForm !== null}
-          aria-expanded={activeForm === 'price'}
-          aria-controls={formId}
+          disabled={isLoading || loadError !== null || isPriceDrawerOpen}
+          aria-haspopup="dialog"
           onClick={() => {
             setSuccessMessage(null);
-            setActiveForm('price');
+            setIsPriceDrawerOpen(true);
           }}
           className="px-4 py-2"
         >
-          Add price
+          Log a price
         </Button>
       </div>
 
@@ -214,40 +214,34 @@ export default function ProductPricesPane({
             densityGramsPerMl={densityGramsPerMl}
             newPriceId={newPriceId}
           />
-
-          <div
-            id={formId}
-            ref={formRef}
-            hidden={activeForm === null}
-            tabIndex={-1}
-            role="region"
-            aria-label={`Add price for ${productLabel}`}
-            className="scroll-mt-24 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            {activeForm === 'price' && (
-              <ProductPriceForm
-                product={product}
-                unit={unit}
-                densityGramsPerMl={densityGramsPerMl}
-                stores={stores}
-                preferredStoreLocationId={initialStoreLocationId}
-                title={`Add price for ${productLabel}`}
-                onSubmit={handleSubmit}
-                onStoreCreated={(location) =>
-                  setStores((current) => [
-                    location,
-                    ...current.filter(
-                      (store) =>
-                        store.storeLocationId !== location.storeLocationId,
-                    ),
-                  ])
-                }
-                onCancel={() => setActiveForm(null)}
-              />
-            )}
-
-          </div>
         </>
+      )}
+
+      {isPriceDrawerOpen && (
+        <Drawer
+          title="Log a price"
+          closeLabel="Close price form"
+          onClose={() => setIsPriceDrawerOpen(false)}
+        >
+          <ProductPriceForm
+            product={product}
+            unit={unit}
+            densityGramsPerMl={densityGramsPerMl}
+            stores={stores}
+            preferredStoreLocationId={initialStoreLocationId}
+            title={`Price for ${productLabel}`}
+            onSubmit={handleSubmit}
+            onStoreCreated={(location) =>
+              setStores((current) => [
+                location,
+                ...current.filter(
+                  (store) => store.storeLocationId !== location.storeLocationId,
+                ),
+              ])
+            }
+            onCancel={() => setIsPriceDrawerOpen(false)}
+          />
+        </Drawer>
       )}
     </section>
   );
