@@ -79,7 +79,7 @@ export default function IngredientForm({
   };
 
   return (
-    <div className="w-full max-w-md mx-auto bg-surface p-6 rounded-xl border border-border shadow-sm text-left">
+    <div className="w-full bg-surface p-6 rounded-xl border border-border shadow-sm text-left">
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
@@ -92,6 +92,7 @@ export default function IngredientForm({
             required
             type="text"
             id="name"
+            data-autofocus
             value={name}
             maxLength={100}
             disabled={isSubmitting}

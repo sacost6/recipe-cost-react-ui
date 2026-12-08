@@ -8,6 +8,7 @@ import {
   formatUnitPrice,
   getPackageUnitPrice,
 } from '../../products/utils/unitPricing';
+import { formatProductLabel } from '../../products/utils/productLabel';
 import type { Ingredient } from '../types';
 
 export interface IngredientPriceBest {
@@ -16,6 +17,18 @@ export interface IngredientPriceBest {
   unitLabel: string;
   currencyCode: string;
   storeName: string;
+  productId: string;
+  productLabel: string;
+  recordedAt: string;
+  source?: ProductPrice['source'];
+}
+
+/** Most recent price recorded for a product, across all stores. */
+export interface ProductLatestPrice {
+  packagePrice: string;
+  unitPriceDisplay: string | null;
+  storeName: string;
+  recordedAt: string;
 }
 
 interface PriceOverviewSnapshot {
@@ -74,7 +87,9 @@ export function useIngredientPriceOverview(
     };
   }, [requestKey, refreshAttempt]);
 
-  const current = snapshot?.key === requestKey ? snapshot : null;
+  // Keep showing the last snapshot while a refetch is in flight, so adding a
+  // product or price doesn't flash a loading state.
+  const current = snapshot;
   const prices = current?.prices ?? [];
   const storesById = new Map(
     (current?.stores ?? []).map((store) => [store.storeLocationId, store]),
@@ -96,6 +111,7 @@ export function useIngredientPriceOverview(
   const priceCountByIngredient = new Map<string, number>();
   const pricedIngredientIds = new Set<string>();
   const latestByProductStore = new Map<string, ProductPrice[]>();
+  const latestPriceByProduct = new Map<string, ProductLatestPrice>();
 
   for (const price of prices) {
     const key = `${price.productId}:${price.storeLocationId}`;
@@ -120,6 +136,21 @@ export function useIngredientPriceOverview(
     );
     const unit = unitsById.get(product.packageUnitId);
     const unitPrice = getPackageUnitPrice(latestPrice, product, unit);
+
+    const existingLatest = latestPriceByProduct.get(product.productId);
+    if (
+      !existingLatest ||
+      Date.parse(latestPrice.recordedAt) > Date.parse(existingLatest.recordedAt)
+    ) {
+      latestPriceByProduct.set(product.productId, {
+        packagePrice: formatPackagePrice(latestPrice),
+        unitPriceDisplay: unitPrice ? formatUnitPrice(unitPrice) : null,
+        storeName:
+          storesById.get(latestPrice.storeLocationId)?.retailer.name ?? 'Store',
+        recordedAt: latestPrice.recordedAt,
+      });
+    }
+
     if (!unitPrice) continue;
 
     const store = storesById.get(latestPrice.storeLocationId);
@@ -130,6 +161,10 @@ export function useIngredientPriceOverview(
       unitLabel: unitPrice.unitLabel,
       currencyCode: unitPrice.currencyCode,
       storeName,
+      productId: product.productId,
+      productLabel: formatProductLabel(product),
+      recordedAt: latestPrice.recordedAt,
+      source: latestPrice.source,
     };
     const existing = bestPriceByIngredient.get(product.ingredientId);
 
@@ -146,6 +181,7 @@ export function useIngredientPriceOverview(
 
   return {
     isLoading: current === null,
+    isRefreshing: current !== null && current.key !== requestKey,
     error: current?.error ?? null,
     priceCount: prices.length,
     priceCountByProduct,
@@ -154,6 +190,20 @@ export function useIngredientPriceOverview(
       pricedIngredientIds.has(ingredient.ingredientId),
     ).length,
     bestPriceByIngredient,
+    latestPriceByProduct,
     refresh: () => setRefreshAttempt((current) => current + 1),
   };
+}
+
+function formatPackagePrice(price: ProductPrice): string {
+  const amount = Number(price.price);
+  if (!Number.isFinite(amount)) return price.price;
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: price.currencyCode || 'USD',
+    }).format(amount);
+  } catch {
+    return `$${amount.toFixed(2)}`;
+  }
 }

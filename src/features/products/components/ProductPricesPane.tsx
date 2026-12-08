@@ -15,6 +15,7 @@ import type {
   ProductPrice,
 } from '../types/productPriceTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
+import { formatProductLabel } from '../utils/productLabel';
 import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
 import KrogerStoreMappingForm from './KrogerStoreMappingForm';
 import ProductPriceForm from './ProductPriceForm';
@@ -33,9 +34,7 @@ export default function ProductPricesPane({
   const formId = useId();
   const { units } = useProductContext();
   const unit = units.find((item) => item.unitId === product.packageUnitId);
-  const productLabel = product.brand
-    ? `${product.brand} ${product.productName}`
-    : product.productName;
+  const productLabel = formatProductLabel(product);
 
   const [prices, setPrices] = useState<ProductPrice[]>([]);
   const [stores, setStores] = useState<StoreLocation[]>([]);
@@ -217,28 +216,35 @@ export default function ProductPricesPane({
           {stores.length > 0 && (
             <section
               aria-label="Kroger price sync stores"
-              className="border-t border-border pt-3"
+              className="rounded-md bg-surface/60 px-3 py-2"
             >
-              <h3 className="font-mono text-xs text-muted">
+              <h3 className="mb-1 font-mono text-[11px] uppercase tracking-wide text-muted">
                 Kroger price sync
               </h3>
-              <ul className="divide-y divide-border">
+              <ul className="space-y-1">
                 {stores.map((store) => (
                   <li
                     key={store.storeLocationId}
-                    className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
                   >
-                    <span className="min-w-0 text-text">
-                      {store.retailer.name} · {store.city}
-                      {store.stateCode ? `, ${store.stateCode}` : ''}
-                      <span className="ml-2 text-muted">
+                    <span className="flex min-w-0 items-center gap-2 text-muted">
+                      <span
+                        aria-hidden="true"
+                        className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+                          store.krogerLocationId ? 'bg-olive' : 'bg-amber-500'
+                        }`}
+                      />
+                      <span className="min-w-0 truncate">
+                        {store.retailer.name} · {store.city}
+                        {store.stateCode ? `, ${store.stateCode}` : ''}
+                        {' · '}
                         {store.krogerLocationId ? 'mapped' : 'not mapped'}
                       </span>
                     </span>
                     <Button
                       type="button"
-                      variant="secondary"
-                      className="px-3 py-1.5 text-xs"
+                      variant="plain"
+                      className="rounded px-1 py-0.5 text-xs font-medium text-ink underline decoration-border underline-offset-4 hover:decoration-ink disabled:opacity-50"
                       disabled={activeForm !== null}
                       onClick={() => {
                         setMappingStore(store);

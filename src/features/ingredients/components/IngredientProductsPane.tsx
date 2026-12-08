@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import Button from '../../../components/Button';
+import Drawer from '../../../components/Drawer';
 import type { Ingredient } from '../types';
 import { useProductContext } from '../../products/ProductContext';
 import type {
@@ -15,18 +16,36 @@ import ProductPricesPane from '../../products/components/ProductPricesPane';
 type ProductAction =
   null | { type: 'create' } | { type: 'edit'; product: Product };
 
+export interface IngredientProductsPaneHandle {
+  /** Opens the Add product drawer. */
+  openCreate: () => void;
+  /** Expands a product's price panel and scrolls it into view. */
+  expandProduct: (productId: string) => void;
+}
+
 interface IngredientProductsPaneProps {
   ingredient: Ingredient;
   priceCountByProduct?: ReadonlyMap<string, number>;
-  onPriceSaved?: () => void;
+  latestPriceLabelByProduct?: ReadonlyMap<string, string>;
+  /** Called after anything that changes this ingredient's prices. */
+  onPricesChanged?: () => void;
+  /** Open the Add product drawer on first render. */
+  openCreateOnMount?: boolean;
+  ref?: Ref<IngredientProductsPaneHandle>;
 }
+
+const EMPTY_COUNTS: ReadonlyMap<string, number> = new Map();
 
 export default function IngredientProductsPane({
   ingredient,
-  priceCountByProduct = new Map(),
-  onPriceSaved,
+  priceCountByProduct = EMPTY_COUNTS,
+  latestPriceLabelByProduct,
+  onPricesChanged,
+  openCreateOnMount = false,
+  ref,
 }: IngredientProductsPaneProps) {
   const headingId = useId();
+  const sectionRef = useRef<HTMLElement>(null);
   const {
     products,
     units,
@@ -37,48 +56,72 @@ export default function IngredientProductsPane({
     updateProduct,
   } = useProductContext();
 
-  const [action, setAction] = useState<ProductAction>(null);
+  const [action, setAction] = useState<ProductAction>(
+    openCreateOnMount ? { type: 'create' } : null,
+  );
   const [message, setMessage] = useState<string | null>(null);
-
-  const [expandingProductId, setExpandingProductId] = useState<string | null>(
+  const [expandedProductId, setExpandedProductId] = useState<string | null>(
     null,
   );
-  const [priceCountOverrides, setPriceCountOverrides] = useState<
-    Map<string, number>
-  >(() => new Map());
+  const [highlightedProductId, setHighlightedProductId] = useState<
+    string | null
+  >(null);
 
-  const showProductForm = action?.type === 'create' || action?.type === 'edit';
+  const showProductForm = action !== null;
+  const canStartAction = action === null && !isLoading && error === null;
 
   useEffect(() => {
     if (!message) return;
-
     const timeoutId = window.setTimeout(() => setMessage(null), 5000);
     return () => window.clearTimeout(timeoutId);
   }, [message]);
+
+  useEffect(() => {
+    if (!highlightedProductId) return;
+    const timeoutId = window.setTimeout(
+      () => setHighlightedProductId(null),
+      2400,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightedProductId]);
 
   const ingredientProducts = products.filter(
     (product) => product.ingredientId === ingredient.ingredientId,
   );
 
-  const displayedPriceCounts = useMemo(() => {
-    const merged = new Map(priceCountByProduct);
-    for (const [productId, count] of priceCountOverrides) {
-      merged.set(productId, count);
-    }
-    return merged;
-  }, [priceCountByProduct, priceCountOverrides]);
-  const canStartAction = action === null && !isLoading && error === null;
-
   function openAction(next: ProductAction): void {
     setMessage(null);
-    setExpandingProductId(null);
+    setExpandedProductId(null);
     setAction(next);
   }
 
+  function scrollToProduct(productId: string): void {
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`product-details-${productId}`)
+        ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
+
+  useImperativeHandle(ref, () => ({
+    openCreate() {
+      if (!isLoading && error === null) openAction({ type: 'create' });
+    },
+    expandProduct(productId: string) {
+      if (showProductForm || isLoading || error !== null) return;
+      setExpandedProductId(productId);
+      sectionRef.current?.scrollIntoView?.({
+        block: 'start',
+        behavior: 'smooth',
+      });
+    },
+  }));
+
   async function handleDelete(productId: string): Promise<void> {
     setMessage(null);
-    setExpandingProductId(null);
+    setExpandedProductId(null);
     await deleteProduct(productId);
+    onPricesChanged?.();
   }
 
   async function handleUpdate(input: CreateProductInput): Promise<void> {
@@ -86,7 +129,7 @@ export default function IngredientProductsPane({
       throw new Error('Select a product to edit.');
     }
 
-    setExpandingProductId(null);
+    setExpandedProductId(null);
 
     await updateProduct(action.product.productId, {
       ...input,
@@ -96,34 +139,54 @@ export default function IngredientProductsPane({
 
     setAction(null);
     setMessage('Product updated.');
+    onPricesChanged?.();
+  }
+
+  function handleCreated(product: Product, priceMessage?: string): void {
+    setAction(null);
+    setMessage(
+      `Added ${product.productName}.${priceMessage ? ` ${priceMessage}` : ''}`,
+    );
+    // The Kroger price is saved after the product. The price overview may
+    // already have refetched when the product appeared, so fetch it again now
+    // that the price exists.
+    onPricesChanged?.();
+    setExpandedProductId(product.productId);
+    setHighlightedProductId(product.productId);
+    scrollToProduct(product.productId);
   }
 
   function handleProductToggle(productId: string) {
     if (showProductForm || isLoading || error !== null) return;
 
-    setExpandingProductId((current) =>
+    setExpandedProductId((current) =>
       current === productId ? null : productId,
     );
   }
+
+  const addProductButton = (
+    <Button
+      type="button"
+      disabled={!canStartAction}
+      onClick={() => openAction({ type: 'create' })}
+    >
+      Add product
+    </Button>
+  );
+
   return (
-    <section className="space-y-4" aria-labelledby={headingId}>
+    <section
+      ref={sectionRef}
+      className="scroll-mt-24 space-y-4"
+      aria-labelledby={headingId}
+    >
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 id={headingId} className="mb-0 font-serif text-2xl text-text">
           Products
         </h2>
 
-        <Button
-          type="button"
-          disabled={!canStartAction || expandingProductId !== null}
-          onClick={() => openAction({ type: 'create' })}
-        >
-          Add product
-        </Button>
+        {ingredientProducts.length > 0 && addProductButton}
       </div>
-
-      {ingredient.description && (
-        <p className="text-sm text-muted">{ingredient.description}</p>
-      )}
 
       {message && (
         <p role="status" className="text-sm text-text">
@@ -137,95 +200,53 @@ export default function IngredientProductsPane({
         isLoading={isLoading}
         error={error}
         disabled={showProductForm || isLoading || error !== null}
-        expandedProductId={expandingProductId}
+        expandedProductId={expandedProductId}
+        highlightedProductId={highlightedProductId}
         onRetry={refreshProducts}
         onEdit={(product) => {
           if (canStartAction) openAction({ type: 'edit', product });
         }}
         onDelete={handleDelete}
         onProductToggle={handleProductToggle}
-        priceCountByProduct={displayedPriceCounts}
+        priceCountByProduct={priceCountByProduct}
+        latestPriceLabelByProduct={latestPriceLabelByProduct}
+        emptyAction={addProductButton}
         renderExpanded={(product) => (
           <ProductPricesPane
             key={product.productId}
             product={product}
-            onPriceSaved={() => {
-              setPriceCountOverrides((current) => {
-                const next = new Map(current);
-                next.set(
-                  product.productId,
-                  (displayedPriceCounts.get(product.productId) ?? 0) + 1,
-                );
-                return next;
-              });
-              onPriceSaved?.();
-            }}
+            onPriceSaved={() => onPricesChanged?.()}
           />
         )}
       />
 
-      {showProductForm &&
-        createPortal(
-          <div className="fixed inset-0 z-[70] flex justify-end">
-            <button
-              type="button"
-              aria-label="Close product form"
-              onClick={() => setAction(null)}
-              className="absolute inset-0 bg-ink/35"
+      {action && (
+        <Drawer
+          title={action.type === 'edit' ? 'Edit product' : 'Add product'}
+          closeLabel="Close product form"
+          onClose={() => setAction(null)}
+        >
+          {action.type === 'create' && (
+            <CreateProductPanel
+              ingredientId={ingredient.ingredientId}
+              onCreated={handleCreated}
+              onCancel={() => setAction(null)}
             />
-            <aside
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="product-drawer-heading"
-              className="relative z-10 flex h-full w-full max-w-[40rem] flex-col overflow-y-auto bg-background shadow-2xl"
-            >
-              <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface px-5 py-4 sm:px-7">
-                <h2
-                  id="product-drawer-heading"
-                  className="mb-0 mt-0 font-serif text-2xl text-text"
-                >
-                  {action?.type === 'edit' ? 'Edit product' : 'Add product'}
-                </h2>
-                <Button
-                  type="button"
-                  variant="plain"
-                  aria-label="Close product form"
-                  onClick={() => setAction(null)}
-                  className="rounded-full px-3 py-2 text-muted hover:bg-background hover:text-text"
-                >
-                  ×
-                </Button>
-              </header>
-              <div className="p-5 sm:p-7">
-                {action?.type === 'create' && (
-                  <CreateProductPanel
-                    ingredientId={ingredient.ingredientId}
-                    onCreated={(product, priceMessage) => {
-                      setAction(null);
-                      setMessage(
-                        `Added ${product.productName}.${priceMessage ? ` ${priceMessage}` : ''}`,
-                      );
-                    }}
-                    onCancel={() => setAction(null)}
-                  />
-                )}
-                {action?.type === 'edit' && (
-                  <ProductForm
-                    key={`${action.product.productId}:${action.product.version}`}
-                    ingredientId={ingredient.ingredientId}
-                    initialValues={action.product}
-                    units={units}
-                    unitReady={!isLoading && error === null}
-                    onSubmit={handleUpdate}
-                    submitLabel="Save product"
-                    onCancel={() => setAction(null)}
-                  />
-                )}
-              </div>
-            </aside>
-          </div>,
-          document.body,
-        )}
+          )}
+          {action.type === 'edit' && (
+            <ProductForm
+              key={`${action.product.productId}:${action.product.version}`}
+              ingredientId={ingredient.ingredientId}
+              initialValues={action.product}
+              units={units}
+              unitReady={!isLoading && error === null}
+              onSubmit={handleUpdate}
+              submitLabel="Save product"
+              onCancel={() => setAction(null)}
+            />
+          )}
+        </Drawer>
+      )}
     </section>
   );
 }

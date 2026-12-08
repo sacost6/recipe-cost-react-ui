@@ -430,6 +430,7 @@ export default function ProductForm({
             </label>
             <input
               id={productNameId}
+              data-autofocus
               required
               type="text"
               maxLength={150}

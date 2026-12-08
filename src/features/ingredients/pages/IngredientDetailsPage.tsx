@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Button from '../../../components/Button';
 import { useProductContext } from '../../products/ProductContext';
 import { useRecipeContext } from '../../recipes/RecipeContext';
@@ -9,12 +9,41 @@ import { getIngredientDensity } from '../api';
 import { useIngredientContext } from '../IngredientsContext';
 import IngredientDensityPane from '../components/IngredientDensityPane';
 import IngredientProductsPane from '../components/IngredientProductsPane';
+import type { IngredientProductsPaneHandle } from '../components/IngredientProductsPane';
 import { useIngredientPriceOverview } from '../hooks/useIngredientPriceOverview';
 import type { Ingredient } from '../types';
 import type { IngredientDensity } from '../types/densityTypes';
 
+export interface IngredientDetailsLocationState {
+  openAddProduct?: boolean;
+}
+
+function formatShortDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 export default function IngredientDetailsPage() {
   const { ingredientId } = useParams<{ ingredientId: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const productsPaneRef = useRef<IngredientProductsPaneHandle>(null);
+  // Read once: a brand-new ingredient opens straight into Add product.
+  const [openAddProductOnMount] = useState(
+    () =>
+      (location.state as IngredientDetailsLocationState | null)
+        ?.openAddProduct === true,
+  );
+
+  useEffect(() => {
+    // Clear the flag so a reload or Back doesn't reopen the drawer.
+    if (
+      (location.state as IngredientDetailsLocationState | null)?.openAddProduct
+    ) {
+      void navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
   const { ingredients, isLoading, error, refreshIngredients } =
     useIngredientContext();
   const { products, units } = useProductContext();
@@ -97,6 +126,22 @@ export default function IngredientDetailsPage() {
     };
   }, [ingredientId, isLoadingRecipes, recipeIds, recipeUsageKey, recipes]);
 
+  const bestPrice = ingredient
+    ? priceOverview.bestPriceByIngredient.get(ingredient.ingredientId)
+    : undefined;
+  const priceCount = ingredient
+    ? (priceOverview.priceCountByIngredient.get(ingredient.ingredientId) ?? 0)
+    : 0;
+  const latestPriceLabelByProduct = new Map<string, string>();
+  for (const [productId, latest] of priceOverview.latestPriceByProduct) {
+    latestPriceLabelByProduct.set(
+      productId,
+      latest.unitPriceDisplay
+        ? `${latest.packagePrice} · ${latest.unitPriceDisplay}`
+        : latest.packagePrice,
+    );
+  }
+
   const recipeUsage =
     !isLoadingRecipes && !recipesError && recipes.length === 0
       ? { recipeCount: 0, volumeUseCount: 0 }
@@ -144,7 +189,7 @@ export default function IngredientDetailsPage() {
                 ? 'loading prices'
                 : priceOverview.error
                   ? 'prices unavailable'
-                  : `${priceOverview.priceCountByIngredient.get(ingredient.ingredientId) ?? 0} prices`}
+                  : `${priceCount} ${priceCount === 1 ? 'price' : 'prices'}`}
               {' · density '}
               {densityLoading ? 'checking' : density ? 'confirmed' : 'not set'}
             </p>
@@ -153,16 +198,9 @@ export default function IngredientDetailsPage() {
                 {ingredient.description}
               </p>
             )}
-            {priceOverview.bestPriceByIngredient.get(
-              ingredient.ingredientId,
-            ) && (
+            {bestPrice && (
               <p className="mt-2 font-mono text-sm tabular-nums text-olive">
-                Best ·{' '}
-                {
-                  priceOverview.bestPriceByIngredient.get(
-                    ingredient.ingredientId,
-                  )?.display
-                }
+                Best · {bestPrice.display}
               </p>
             )}
           </header>
@@ -182,9 +220,12 @@ export default function IngredientDetailsPage() {
             <div className="min-w-0 space-y-6">
               <IngredientProductsPane
                 key={ingredient.ingredientId}
+                ref={productsPaneRef}
                 ingredient={ingredient}
                 priceCountByProduct={priceOverview.priceCountByProduct}
-                onPriceSaved={priceOverview.refresh}
+                latestPriceLabelByProduct={latestPriceLabelByProduct}
+                onPricesChanged={priceOverview.refresh}
+                openCreateOnMount={openAddProductOnMount}
               />
               <IngredientDensityPane
                 key={`density-${ingredient.ingredientId}`}
@@ -207,23 +248,62 @@ export default function IngredientDetailsPage() {
                   <span className="inline-flex rounded-full bg-background px-3 py-1.5 text-sm font-medium text-muted">
                     Price summary unavailable
                   </span>
-                ) : priceOverview.bestPriceByIngredient.get(
-                    ingredient.ingredientId,
-                  ) ? (
+                ) : priceOverview.isLoading ? (
+                  <p role="status" className="text-sm text-muted">
+                    Loading prices…
+                  </p>
+                ) : bestPrice ? (
                   <div className="rounded-md border-2 border-dashed border-primary/50 bg-butter/20 p-4">
                     <p className="text-xs text-muted">Best unit price</p>
                     <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-ink">
-                      {
-                        priceOverview.bestPriceByIngredient.get(
-                          ingredient.ingredientId,
-                        )?.display
+                      {bestPrice.display}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        productsPaneRef.current?.expandProduct(
+                          bestPrice.productId,
+                        )
                       }
+                      className="mt-2 block text-left text-sm text-text underline decoration-border underline-offset-4 hover:decoration-ink"
+                    >
+                      {bestPrice.productLabel}
+                    </button>
+                    <p className="mt-1 font-mono text-xs text-muted">
+                      Updated {formatShortDate(bestPrice.recordedAt)}
+                      {bestPrice.source === 'kroger' ? ' · Kroger sync' : ''}
                     </p>
                   </div>
                 ) : (
-                  <span className="inline-flex rounded-full bg-amber-100 px-3 py-1.5 text-sm font-medium text-amber-950">
-                    No price
-                  </span>
+                  <div className="space-y-3">
+                    <span className="inline-flex rounded-full bg-amber-100 px-3 py-1.5 text-sm font-medium text-amber-950">
+                      No price
+                    </span>
+                    <p className="text-sm text-muted">
+                      {ingredientProducts.length === 0
+                        ? 'Add a product with its package size and price to cost this ingredient.'
+                        : 'Record a purchase price for one of its products.'}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="px-4 py-2 text-sm"
+                      onClick={() => {
+                        const firstProduct = ingredientProducts[0];
+                        if (firstProduct) {
+                          productsPaneRef.current?.expandProduct(
+                            firstProduct.productId,
+                          );
+                        } else {
+                          productsPaneRef.current?.openCreate();
+                        }
+                      }}
+                    >
+                      {ingredientProducts.length === 0
+                        ? 'Add product'
+                        : 'Add a price'}
+                    </Button>
+                  </div>
                 )}
 
                 <div className="mt-4 space-y-2 border-t border-border pt-4 text-sm">

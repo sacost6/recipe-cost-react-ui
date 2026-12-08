@@ -47,8 +47,12 @@ export default function RecipeList({
       >
         <h2 className="text-lg font-semibold text-text">No recipes yet</h2>
         <p className="mt-2 text-sm text-muted">
-          Add a recipe to start organizing its ingredients and costs.
+          Start by adding ingredients, then create a recipe to organize them
+          and track their costs.
         </p>
+        <Button to="/ingredients" variant="secondary" className="mt-4">
+          Go to ingredients
+        </Button>
       </section>
     );
   }

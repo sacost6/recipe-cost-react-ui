@@ -11,6 +11,9 @@ export interface ProductRowProps {
   isExpanded: boolean;
   panelId: string;
   priceCount: number;
+  /** e.g. "$3.29 · $0.0018/g" for the most recent price. */
+  latestPriceLabel?: string;
+  isHighlighted?: boolean;
   hidden?: boolean;
   disabled?: boolean;
   unitLabel: string;
@@ -26,6 +29,8 @@ export default function ProductRow({
   isExpanded,
   panelId,
   priceCount,
+  latestPriceLabel,
+  isHighlighted = false,
   hidden = false,
   disabled = false,
   onEdit,
@@ -49,15 +54,18 @@ export default function ProductRow({
     }
   }
 
+  const rowProps = getExpandableTableRowProps({
+    disabled: isDisabled,
+    isExpanded,
+    onToggle: onProductToggle,
+  });
+
   return (
     <>
       <tr
         hidden={hidden}
-        {...getExpandableTableRowProps({
-          disabled: isDisabled,
-          isExpanded,
-          onToggle: onProductToggle,
-        })}
+        {...rowProps}
+        className={`${rowProps.className} ${isHighlighted ? 'price-row-flash' : ''}`}
       >
         <td className="px-4 py-3">
           <ExpandableRowToggleButton
@@ -76,6 +84,12 @@ export default function ProductRow({
               </span>
               <span className="block font-mono text-xs text-muted">
                 {priceCount} {priceCount === 1 ? 'price' : 'prices'}
+                {latestPriceLabel && (
+                  <>
+                    {' · '}
+                    <span className="text-ink">{latestPriceLabel}</span>
+                  </>
+                )}
               </span>
             </span>
           </ExpandableRowToggleButton>

@@ -1,12 +1,16 @@
 import { listIngredientCategories } from '../api';
 import Button from '../../../components/Button';
+import Drawer from '../../../components/Drawer';
 import IngredientList from '../components/IngredientList';
 import { useIngredientContext } from '../IngredientsContext';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import IngredientForm from '../components/IngredientForm';
+import CategoryFilterChips from '../components/CategoryFilterChips';
+import { buildCategoryFilterOptions } from '../utils/categoryFilter';
 import { useProductContext } from '../../products/ProductContext';
 import { useIngredientPriceOverview } from '../hooks/useIngredientPriceOverview';
+import type { IngredientDetailsLocationState } from './IngredientDetailsPage';
 import type {
   IngredientCategory,
   CreateIngredientInput,
@@ -101,8 +105,10 @@ export default function IngredientsPage() {
         })
       : await addIngredient(input);
 
+    const isNew = editingIngredient === null;
     closeIngredientForm();
-    navigate(`/ingredients/${saved.ingredientId}`);
+    const state: IngredientDetailsLocationState = { openAddProduct: isNew };
+    void navigate(`/ingredients/${saved.ingredientId}`, { state });
   }
 
   async function handleDelete(ingredientId: string): Promise<void> {
@@ -110,6 +116,13 @@ export default function IngredientsPage() {
   }
 
   const categoriesReady = !isLoadingCategories && categoryError === null;
+  const categoryOptions = buildCategoryFilterOptions(ingredients);
+  // Fall back to "All" if the selected category no longer has ingredients.
+  const activeCategoryFilter = categoryOptions.some(
+    (option) => option.value === categoryFilter,
+  )
+    ? categoryFilter
+    : '';
   const showList = ingredients.length > 0 || (!isLoading && error === null);
 
   return (
@@ -178,16 +191,15 @@ export default function IngredientsPage() {
       )}
 
       {showIngredientForm && (
-        <section
-          className="space-y-3"
-          aria-labelledby="ingredient-form-heading"
-        >
-          <h2 id="ingredient-form-heading" className="text-lg font-semibold">
-            {editingIngredient
+        <Drawer
+          title={
+            editingIngredient
               ? `Edit ${editingIngredient.name}`
-              : 'Add ingredient'}
-          </h2>
-
+              : 'Add ingredient'
+          }
+          closeLabel="Close ingredient form"
+          onClose={closeIngredientForm}
+        >
           <IngredientForm
             key={
               editingIngredient
@@ -201,63 +213,45 @@ export default function IngredientsPage() {
             submitLabel={editingIngredient ? 'Save changes' : 'Add ingredient'}
             onCancel={closeIngredientForm}
           />
-        </section>
+        </Drawer>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="w-full min-w-0 sm:flex-1">
-          <label htmlFor="ingredient-search" className="sr-only">
-            Search ingredients
-          </label>
-          <div className="relative">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-            >
-              <circle cx="10.8" cy="10.8" r="6.5" />
-              <path d="m16 16 4 4" />
-            </svg>
-            <input
-              id="ingredient-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search ingredients"
-              className="h-11 w-full rounded-lg border border-input-border bg-surface pl-10 pr-3 placeholder:text-muted"
-            />
-          </div>
-        </div>
-
-        <div className="w-full min-w-0 sm:w-56 sm:shrink-0">
-          <label
-            htmlFor="ingredient-category-filter"
-            className="mb-1.5 block text-sm font-medium text-text"
-          >
-            Category
-          </label>
-          <select
-            id="ingredient-category-filter"
-            value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
-            disabled={!categoriesReady}
-            className="h-11 w-full rounded-lg border border-input-border bg-surface px-3 py-2"
-          >
-            <option value="">All categories</option>
-            {categories.map((category) => (
-              <option
-                key={category.categoryId}
-                value={String(category.categoryId)}
+      {ingredients.length > 0 && (
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+          <div className="w-full min-w-0 md:w-72 md:shrink-0">
+            <label htmlFor="ingredient-search" className="sr-only">
+              Search ingredients
+            </label>
+            <div className="relative">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               >
-                {category.name}
-              </option>
-            ))}
-          </select>
+                <circle cx="10.8" cy="10.8" r="6.5" />
+                <path d="m16 16 4 4" />
+              </svg>
+              <input
+                id="ingredient-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search ingredients"
+                className="h-10 w-full rounded-full border border-border bg-surface pl-9 pr-4 text-sm placeholder:text-muted focus:border-input-border focus:outline-none focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+          </div>
+
+          <CategoryFilterChips
+            options={categoryOptions}
+            value={activeCategoryFilter}
+            onChange={setCategoryFilter}
+          />
         </div>
-      </div>
+      )}
 
       {isLoading && (
         <p role="status" className="text-sm text-muted">
@@ -269,7 +263,7 @@ export default function IngredientsPage() {
         <IngredientList
           ingredients={ingredients}
           search={search}
-          categoryFilter={categoryFilter}
+          categoryFilter={activeCategoryFilter}
           priceCountByIngredient={priceOverview.priceCountByIngredient}
           bestPriceByIngredient={priceOverview.bestPriceByIngredient}
           priceOverviewLoading={priceOverview.isLoading}
@@ -277,6 +271,7 @@ export default function IngredientsPage() {
           disabled={showIngredientForm || isLoading}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          onAddIngredient={handleAdd}
         />
       )}
     </main>

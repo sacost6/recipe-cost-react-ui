@@ -11,6 +11,10 @@ export interface ProductListProps {
   error: string | null;
   expandedProductId: string | null;
   priceCountByProduct?: ReadonlyMap<string, number>;
+  latestPriceLabelByProduct?: ReadonlyMap<string, string>;
+  highlightedProductId?: string | null;
+  /** Shown inside the empty state, e.g. an "Add product" button. */
+  emptyAction?: ReactNode;
   renderExpanded?: (product: Product) => ReactNode;
   disabled?: boolean;
   onRetry: () => void | Promise<void>;
@@ -27,6 +31,9 @@ export default function ProductList({
   disabled = false,
   expandedProductId,
   priceCountByProduct = new Map(),
+  latestPriceLabelByProduct,
+  highlightedProductId = null,
+  emptyAction,
   renderExpanded,
   onRetry,
   onEdit,
@@ -99,6 +106,10 @@ export default function ProductList({
                       priceCount={
                         priceCountByProduct.get(product.productId) ?? 0
                       }
+                      latestPriceLabel={latestPriceLabelByProduct?.get(
+                        product.productId,
+                      )}
+                      isHighlighted={highlightedProductId === product.productId}
                       panelId={`product-details-${product.productId}`}
                       disabled={disabled}
                       onProductToggle={() => onProductToggle(product.productId)}
@@ -128,9 +139,17 @@ export default function ProductList({
           </table>
         </div>
       ) : !error ? (
-        <div className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
-          <p>No products for this ingredient yet.</p>
-          <p className="mt-1">Use Add product to record a package.</p>
+        <div className="flex flex-col items-start gap-4 rounded-lg border border-border bg-surface p-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-medium text-text">
+              No products for this ingredient yet.
+            </p>
+            <p className="mt-1">
+              Record a package you buy, with its size and price, to start
+              costing.
+            </p>
+          </div>
+          {emptyAction}
         </div>
       ) : null}
     </div>

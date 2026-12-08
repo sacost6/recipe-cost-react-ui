@@ -1,16 +1,21 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Button from '../../../components/Button.tsx';
+import { Link, useNavigate } from 'react-router-dom';
 import DeleteButton from '../../../components/DeleteButton';
-import type { Ingredient } from '../types.ts';
+import RowActionsMenu, {
+  rowActionsMenuItemClassName,
+} from '../../../components/RowActionsMenu';
+import { formatUnitPrice } from '../../products/utils/unitPricing';
+import type { IngredientPriceBest } from '../hooks/useIngredientPriceOverview';
+import type { Ingredient } from '../types';
 
 type IngredientRowProps = {
   ingredient: Ingredient;
   showActions: boolean;
   hidden?: boolean;
   disabled?: boolean;
+  productCount: number;
   priceCount: number;
-  bestPriceLabel?: string;
+  bestPrice?: IngredientPriceBest;
   priceOverviewLoading?: boolean;
   priceOverviewError?: string | null;
   showAddProductHint?: boolean;
@@ -21,8 +26,9 @@ type IngredientRowProps = {
 export default function IngredientRow({
   ingredient,
   showActions,
+  productCount,
   priceCount,
-  bestPriceLabel,
+  bestPrice,
   priceOverviewLoading = false,
   priceOverviewError = null,
   showAddProductHint = false,
@@ -34,6 +40,7 @@ export default function IngredientRow({
   const navigate = useNavigate();
   const [isDeleting, setIsDeleting] = useState(false);
   const isDisabled = disabled || isDeleting;
+  const detailPath = `/ingredients/${ingredient.ingredientId}`;
 
   const handleDelete = async () => {
     if (!onDelete || disabled || isDeleting) return;
@@ -47,8 +54,16 @@ export default function IngredientRow({
     }
   };
 
+  const details = [
+    ingredient.category?.name,
+    productCount > 0
+      ? `${productCount} ${productCount === 1 ? 'product' : 'products'}`
+      : null,
+    bestPrice?.storeName,
+  ].filter(Boolean);
+
   return (
-    <tr
+    <li
       hidden={hidden}
       onClick={(event) => {
         if (
@@ -59,93 +74,113 @@ export default function IngredientRow({
           event.shiftKey ||
           event.altKey ||
           (event.target instanceof Element &&
-            event.target.closest('button, a, input, select, textarea, dialog'))
+            event.target.closest(
+              'button, a, input, select, textarea, dialog, [data-row-actions]',
+            ))
         ) {
           return;
         }
 
-        navigate(`/ingredients/${ingredient.ingredientId}`);
+        void navigate(detailPath);
       }}
-      className={`border-t border-border transition-colors ${
+      className={`group flex items-center gap-3 border-t border-border px-4 py-4 transition-colors first:rounded-t-xl first:border-t-0 last:rounded-b-xl sm:gap-4 sm:px-5 ${
         isDisabled
           ? ''
-          : 'group cursor-pointer hover:bg-butter/10 focus-within:bg-butter/10'
+          : 'cursor-pointer hover:bg-butter/10 focus-within:bg-butter/10'
       }`}
     >
-      <td className="px-4 py-3">
-        <Button
-          to={`/ingredients/${ingredient.ingredientId}`}
-          variant="plain"
-          disabled={isDisabled}
-          className="inline-flex min-h-9 items-center gap-2 rounded text-left font-medium text-ink underline decoration-border underline-offset-4 hover:decoration-ink"
+      <div className="min-w-0 shrink">
+        <Link
+          to={detailPath}
+          aria-disabled={isDisabled || undefined}
+          tabIndex={isDisabled ? -1 : undefined}
+          onClick={(event) => {
+            if (isDisabled) event.preventDefault();
+          }}
+          className="inline-flex max-w-full items-center gap-2 rounded font-serif text-lg font-medium leading-tight text-ink focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          {ingredient.name}
+          <span className="truncate">{ingredient.name}</span>
           <span
             aria-hidden="true"
-            className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none"
+            className="-translate-x-1 text-sm text-muted opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100 motion-reduce:transition-none"
           >
             →
           </span>
-        </Button>
-      </td>
-      <td className="px-4 py-3">
-        <div className="font-medium text-text">
-          {ingredient.category?.name ?? (
-            <span className="font-normal text-muted">Uncategorized</span>
-          )}
-        </div>
-      </td>
-      <td className="px-4 py-3">
+        </Link>
+        {details.length > 0 && (
+          <p className="mt-0.5 truncate text-xs text-muted">
+            {details.join(' · ')}
+          </p>
+        )}
+      </div>
+
+      <span aria-hidden="true" className="receipt-leader self-center" />
+
+      <div className="shrink-0 text-right">
         {priceOverviewError ? (
           <span className="text-sm text-muted">Prices unavailable</span>
         ) : priceOverviewLoading ? (
-          <span className="text-sm text-muted">Loading prices…</span>
-        ) : bestPriceLabel ? (
-          <span className="inline-flex rounded-full bg-butter/30 px-2.5 py-1 font-mono text-xs tabular-nums text-text">
-            {bestPriceLabel}
-          </span>
+          <span className="font-mono text-sm text-muted">…</span>
+        ) : bestPrice ? (
+          <>
+            <span className="block font-mono text-base font-medium tabular-nums text-ink">
+              {formatUnitPrice(bestPrice)}
+            </span>
+            <span className="block text-[11px] uppercase tracking-wide text-muted">
+              best price
+            </span>
+          </>
         ) : priceCount > 0 ? (
-          <span className="inline-flex rounded-full bg-background px-2.5 py-1 text-xs font-medium text-muted">
-            Price recorded
-          </span>
+          <span className="text-sm text-muted">Price recorded</span>
         ) : (
-          <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-900">
-            No price yet
-          </span>
+          <>
+            <span className="block text-sm font-medium text-amber-800">
+              No price yet
+            </span>
+            {showAddProductHint && !isDisabled && (
+              <span className="block text-xs text-muted">Add a product</span>
+            )}
+          </>
         )}
-        {showAddProductHint && !isDisabled && (
-          <span className="mt-0.5 block text-sm text-muted">
-            Open to add a product
-          </span>
-        )}
-      </td>
+      </div>
+
       {showActions && (
-        <td className="w-px whitespace-nowrap px-4 py-3">
-          <div className="flex items-center justify-end gap-3">
-            {onEdit && (
-              <Button
-                type="button"
-                variant="plain"
-                className="inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-slate-100 hover:text-text"
-                aria-label={`Edit ${ingredient.name}`}
-                disabled={disabled || isDeleting}
-                onClick={() => onEdit(ingredient)}
-              >
-                Edit
-              </Button>
-            )}
-            {onDelete && (
-              <div className={onEdit ? 'border-l border-border pl-3' : ''}>
-                <DeleteButton
-                  itemName={ingredient.name}
-                  disabled={disabled || isDeleting}
-                  onDelete={handleDelete}
-                />
-              </div>
-            )}
-          </div>
-        </td>
+        <div className="-mr-2 shrink-0">
+          {onEdit || onDelete ? (
+            <RowActionsMenu
+              label={`More actions for ${ingredient.name}`}
+              disabled={isDisabled}
+            >
+              {(close) => (
+                <>
+                  {onEdit && (
+                    <button
+                      type="button"
+                      className={rowActionsMenuItemClassName}
+                      onClick={() => {
+                        close();
+                        onEdit(ingredient);
+                      }}
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {onDelete && (
+                    <DeleteButton
+                      itemName={ingredient.name}
+                      disabled={isDisabled}
+                      onDelete={handleDelete}
+                      triggerClassName={`${rowActionsMenuItemClassName} text-red-700 hover:bg-red-50`}
+                    />
+                  )}
+                </>
+              )}
+            </RowActionsMenu>
+          ) : (
+            <span className="block w-9" aria-hidden="true" />
+          )}
+        </div>
       )}
-    </tr>
+    </li>
   );
 }

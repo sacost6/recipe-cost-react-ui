@@ -4,6 +4,7 @@ import IngredientEmptyState from './IngredientEmptyState';
 import { useAuth } from '../../users/AuthContext';
 import { useProductContext } from '../../products/ProductContext';
 import type { IngredientPriceBest } from '../hooks/useIngredientPriceOverview';
+import { matchesCategoryFilter } from '../utils/categoryFilter';
 
 interface IngredientListProps {
   ingredients: Ingredient[];
@@ -16,6 +17,7 @@ interface IngredientListProps {
   disabled?: boolean;
   onDelete?: (id: string) => Promise<void>;
   onEdit?: (ingredient: Ingredient) => void;
+  onAddIngredient?: () => void;
 }
 
 export default function IngredientList({
@@ -29,6 +31,7 @@ export default function IngredientList({
   disabled = false,
   onDelete,
   onEdit,
+  onAddIngredient,
 }: IngredientListProps) {
   const { user } = useAuth();
   const { products, isLoading, error } = useProductContext();
@@ -47,17 +50,15 @@ export default function IngredientList({
       .toLowerCase()
       .includes(normalizedSearch);
 
-    const matchesCategory =
-      categoryFilter === '' || String(ingredient.categoryId) === categoryFilter;
-
-    return matchesName && matchesCategory;
+    return matchesName && matchesCategoryFilter(ingredient, categoryFilter);
   }
 
   const visibleCount = ingredients.filter(matchesFilters).length;
+  const isFiltering = normalizedSearch !== '' || categoryFilter !== '';
   const showActions = Boolean(onEdit || onDelete);
 
   if (ingredients.length === 0) {
-    return <IngredientEmptyState />;
+    return <IngredientEmptyState onAdd={onAddIngredient} disabled={disabled} />;
   }
 
   return (
@@ -65,77 +66,52 @@ export default function IngredientList({
       aria-label="Ingredient list"
       className="w-full min-w-0 max-w-full space-y-3"
     >
-      <p className="font-mono text-xs text-muted">
-        Showing {visibleCount} of {ingredients.length}{' '}
-        {ingredients.length === 1 ? 'ingredient' : 'ingredients'}
-      </p>
-
-      {visibleCount === 0 && (
-        <p className="text-sm text-muted">
-          No ingredients match your search and filters.
+      {isFiltering && (
+        <p role="status" className="font-mono text-xs text-muted">
+          Showing {visibleCount} of {ingredients.length}{' '}
+          {ingredients.length === 1 ? 'ingredient' : 'ingredients'}
         </p>
       )}
 
-      <div
+      {visibleCount === 0 && (
+        <div className="rounded-xl border border-dashed border-border px-5 py-8 text-center text-sm text-muted">
+          No ingredients match your search and filters.
+        </div>
+      )}
+
+      <ul
         hidden={visibleCount === 0}
-        className="receipt-offset-shadow w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-border bg-surface"
+        className="receipt-offset-shadow w-full min-w-0 max-w-full rounded-xl border border-border bg-surface"
       >
-        <table className="min-w-full text-left text-sm">
-          <thead className="bg-background font-mono text-xs text-muted">
-            <tr>
-              <th scope="col" className="px-4 py-3">
-                Ingredient
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Category
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Best price
-              </th>
-              {showActions && (
-                <th
-                  scope="col"
-                  className="w-px whitespace-nowrap px-4 py-3 text-right"
-                >
-                  Actions
-                </th>
-              )}
-            </tr>
-          </thead>
+        {ingredients.map((ingredient) => {
+          const id = ingredient.ingredientId;
+          const canManage = user !== null && ingredient.userId === user.userId;
+          const productCount = productCounts.get(id) ?? 0;
 
-          <tbody>
-            {ingredients.map((ingredient) => {
-              const id = ingredient.ingredientId;
-              const isVisible = matchesFilters(ingredient);
-
-              const canManage =
-                user !== null && ingredient.userId === user.userId;
-
-              return (
-                <IngredientRow
-                  key={id}
-                  ingredient={ingredient}
-                  showActions={showActions}
-                  priceCount={priceCountByIngredient.get(id) ?? 0}
-                  bestPriceLabel={bestPriceByIngredient.get(id)?.display}
-                  priceOverviewLoading={priceOverviewLoading}
-                  priceOverviewError={priceOverviewError}
-                  showAddProductHint={
-                    user !== null &&
-                    !isLoading &&
-                    error === null &&
-                    (productCounts.get(id) ?? 0) === 0
-                  }
-                  hidden={!isVisible}
-                  disabled={disabled}
-                  onEdit={canManage ? onEdit : undefined}
-                  onDelete={canManage ? onDelete : undefined}
-                />
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+          return (
+            <IngredientRow
+              key={id}
+              ingredient={ingredient}
+              showActions={showActions}
+              productCount={productCount}
+              priceCount={priceCountByIngredient.get(id) ?? 0}
+              bestPrice={bestPriceByIngredient.get(id)}
+              priceOverviewLoading={priceOverviewLoading}
+              priceOverviewError={priceOverviewError}
+              showAddProductHint={
+                user !== null &&
+                !isLoading &&
+                error === null &&
+                productCount === 0
+              }
+              hidden={!matchesFilters(ingredient)}
+              disabled={disabled}
+              onEdit={canManage ? onEdit : undefined}
+              onDelete={canManage ? onDelete : undefined}
+            />
+          );
+        })}
+      </ul>
     </section>
   );
 }

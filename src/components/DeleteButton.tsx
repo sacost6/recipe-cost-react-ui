@@ -5,12 +5,15 @@ interface DeleteButtonProps {
   itemName: string;
   disabled?: boolean;
   onDelete: () => Promise<void>;
+  /** Overrides the trigger's default styling, e.g. for use in a menu. */
+  triggerClassName?: string;
 }
 
 export default function DeleteButton({
   itemName,
   disabled = false,
   onDelete,
+  triggerClassName,
 }: DeleteButtonProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -54,7 +57,10 @@ export default function DeleteButton({
         aria-label={`Delete ${itemName}`}
         aria-haspopup="dialog"
         onClick={openConfirmation}
-        className="inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-red-50 hover:text-red-700"
+        className={
+          triggerClassName ??
+          'inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-red-50 hover:text-red-700'
+        }
       >
         Delete
       </Button>
