@@ -9,5 +9,6 @@ export default defineConfig({
     proxy: {
       '/api': 'http://backend:3000',
     },
+    watch: { usePolling: true },
   },
 });
