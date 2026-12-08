@@ -1,10 +1,18 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../../../components/Button';
+import { useAuth } from '../../users/AuthContext';
+import { listStoreLocations } from '../../products/api/store_locations_api';
+import type { StoreLocation } from '../../products/types/storeLocationTypes';
 import InstructionsEditor from '../components/InstructionsEditor';
 import RecipeList from '../components/RecipeList';
 import { useRecipeContext } from '../RecipeContext';
-import type { CreateRecipeInput, Recipe } from '../types';
+import { getRecipesPricing } from '../api';
+import type {
+  CreateRecipeInput,
+  Recipe,
+  RecipePricingSummary,
+} from '../types';
 
 interface RecipeFormValues {
   name: string;
@@ -20,6 +28,12 @@ const emptyForm: RecipeFormValues = {
   servings: '1',
 };
 
+function formatStoreLabel(store: StoreLocation): string {
+  return `${store.retailer.name} · ${[store.city, store.stateCode]
+    .filter(Boolean)
+    .join(', ')}`;
+}
+
 function valuesFromRecipe(recipe: Recipe): RecipeFormValues {
   return {
     name: recipe.name,
@@ -30,6 +44,7 @@ function valuesFromRecipe(recipe: Recipe): RecipeFormValues {
 }
 
 export default function RecipePage() {
+  const { user } = useAuth();
   const {
     recipes,
     addRecipe,
@@ -47,6 +62,85 @@ export default function RecipePage() {
   const [formValues, setFormValues] = useState<RecipeFormValues>(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [stores, setStores] = useState<StoreLocation[]>([]);
+  const [selectedStoreId, setSelectedStoreId] = useState('');
+  const [pricingByRecipeId, setPricingByRecipeId] = useState<
+    Map<string, RecipePricingSummary>
+  >(new Map());
+  const [isLoadingStores, setIsLoadingStores] = useState(true);
+  const [isLoadingPricing, setIsLoadingPricing] = useState(false);
+  const [pricingError, setPricingError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listStoreLocations()
+      .then((loaded) => {
+        if (cancelled) return;
+        setStores(loaded);
+        setSelectedStoreId((current) =>
+          loaded.some((store) => store.storeLocationId === current)
+            ? current
+            : loaded.find(
+                  (store) =>
+                    store.storeLocationId === user?.defaultStoreLocationId,
+                )?.storeLocationId ?? loaded[0]?.storeLocationId ?? '',
+        );
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setPricingError(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load stores.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingStores(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.defaultStoreLocationId]);
+
+  const recipeKey = recipes
+    .map((recipe) => `${recipe.recipeId}:${recipe.version}`)
+    .join(',');
+  useEffect(() => {
+    if (isLoading) return;
+    if (!selectedStoreId || recipes.length === 0) {
+      setPricingByRecipeId(new Map());
+      setIsLoadingPricing(false);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingPricing(true);
+    setPricingError(null);
+    void getRecipesPricing(selectedStoreId)
+      .then((summaries) => {
+        if (!cancelled) {
+          setPricingByRecipeId(
+            new Map(summaries.map((summary) => [summary.recipeId, summary])),
+          );
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled) {
+          setPricingError(
+            loadError instanceof Error
+              ? loadError.message
+              : 'Unable to load recipe costs.',
+          );
+          setPricingByRecipeId(new Map());
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPricing(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoading, recipeKey, recipes.length, selectedStoreId]);
 
   function openCreateForm() {
     setEditingRecipe(null);
@@ -134,6 +228,12 @@ export default function RecipePage() {
             Reload recipes
           </Button>
         </div>
+      )}
+
+      {pricingError && (
+        <p role="alert" className="text-sm text-red-700">
+          {pricingError}
+        </p>
       )}
 
       {showForm && (
@@ -268,6 +368,34 @@ export default function RecipePage() {
         />
       </div>
 
+      {stores.length > 1 && (
+        <div className="max-w-xl">
+          <label
+            htmlFor="recipe-pricing-store"
+            className="mb-1 block text-sm font-medium"
+          >
+            Show costs at
+          </label>
+          <select
+            id="recipe-pricing-store"
+            value={selectedStoreId}
+            onChange={(event) => setSelectedStoreId(event.target.value)}
+            className="w-full rounded-lg border border-input-border bg-surface px-3 py-2.5 text-sm"
+          >
+            {stores.map((store) => (
+              <option key={store.storeLocationId} value={store.storeLocationId}>
+                {formatStoreLabel(store)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {stores.length === 1 && (
+        <p className="text-sm text-muted">
+          Costs at {formatStoreLabel(stores[0])}
+        </p>
+      )}
+
       {isLoading && (
         <p role="status" className="text-sm text-muted">
           Loading recipes...
@@ -278,6 +406,9 @@ export default function RecipePage() {
         <RecipeList
           recipes={recipes}
           search={search}
+          pricingByRecipeId={pricingByRecipeId}
+          isLoadingPricing={isLoadingPricing || isLoadingStores}
+          hasStore={stores.length > 0}
           disabled={showForm || isLoading}
           onEdit={openEditForm}
           onDelete={deleteRecipe}

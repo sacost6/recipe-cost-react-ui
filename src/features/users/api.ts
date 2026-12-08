@@ -35,6 +35,15 @@ export function logoutUser(): Promise<void> {
   });
 }
 
+export function updateDefaultStoreLocation(
+  storeLocationId: string | null,
+): Promise<User> {
+  return apiRequest<User>(`${AUTH_PATH}/default-store`, {
+    method: 'PATCH',
+    body: JSON.stringify({ storeLocationId }),
+  });
+}
+
 export async function getCurrentUser(): Promise<User | null> {
   try {
     return await apiRequest<User>(`${AUTH_PATH}/me`);

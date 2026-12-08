@@ -17,18 +17,21 @@ import type {
 import type { StoreLocation } from '../types/storeLocationTypes';
 import { formatProductLabel } from '../utils/productLabel';
 import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
-import KrogerStoreMappingForm from './KrogerStoreMappingForm';
 import ProductPriceForm from './ProductPriceForm';
 import ProductPriceList from './ProductPriceList';
 
 interface ProductPricesPaneProps {
   product: Product;
   onPriceSaved: () => void;
+  openPriceOnMount?: boolean;
+  initialStoreLocationId?: string;
 }
 
 export default function ProductPricesPane({
   product,
   onPriceSaved,
+  openPriceOnMount = false,
+  initialStoreLocationId,
 }: ProductPricesPaneProps) {
   const headingId = useId();
   const formId = useId();
@@ -44,10 +47,9 @@ export default function ProductPricesPane({
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [newPriceId, setNewPriceId] = useState<string | null>(null);
-  const [activeForm, setActiveForm] = useState<'price' | 'map-store' | null>(
-    null,
+  const [activeForm, setActiveForm] = useState<'price' | null>(
+    openPriceOnMount ? 'price' : null,
   );
-  const [mappingStore, setMappingStore] = useState<StoreLocation | null>(null);
   const addPriceRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const previousForm = useRef(activeForm);
@@ -213,63 +215,13 @@ export default function ProductPricesPane({
             newPriceId={newPriceId}
           />
 
-          {stores.length > 0 && (
-            <section
-              aria-label="Kroger price sync stores"
-              className="rounded-md bg-surface/60 px-3 py-2"
-            >
-              <h3 className="mb-1 font-mono text-[11px] uppercase tracking-wide text-muted">
-                Kroger price sync
-              </h3>
-              <ul className="space-y-1">
-                {stores.map((store) => (
-                  <li
-                    key={store.storeLocationId}
-                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
-                  >
-                    <span className="flex min-w-0 items-center gap-2 text-muted">
-                      <span
-                        aria-hidden="true"
-                        className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
-                          store.krogerLocationId ? 'bg-olive' : 'bg-amber-500'
-                        }`}
-                      />
-                      <span className="min-w-0 truncate">
-                        {store.retailer.name} · {store.city}
-                        {store.stateCode ? `, ${store.stateCode}` : ''}
-                        {' · '}
-                        {store.krogerLocationId ? 'mapped' : 'not mapped'}
-                      </span>
-                    </span>
-                    <Button
-                      type="button"
-                      variant="plain"
-                      className="rounded px-1 py-0.5 text-xs font-medium text-ink underline decoration-border underline-offset-4 hover:decoration-ink disabled:opacity-50"
-                      disabled={activeForm !== null}
-                      onClick={() => {
-                        setMappingStore(store);
-                        setActiveForm('map-store');
-                      }}
-                    >
-                      {store.krogerLocationId ? 'Edit mapping' : 'Map store'}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
           <div
             id={formId}
             ref={formRef}
             hidden={activeForm === null}
             tabIndex={-1}
             role="region"
-            aria-label={
-              activeForm === 'map-store'
-                ? 'Map Kroger store'
-                : `Add price for ${productLabel}`
-            }
+            aria-label={`Add price for ${productLabel}`}
             className="scroll-mt-24 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {activeForm === 'price' && (
@@ -278,6 +230,7 @@ export default function ProductPricesPane({
                 unit={unit}
                 densityGramsPerMl={densityGramsPerMl}
                 stores={stores}
+                preferredStoreLocationId={initialStoreLocationId}
                 title={`Add price for ${productLabel}`}
                 onSubmit={handleSubmit}
                 onStoreCreated={(location) =>
@@ -293,27 +246,6 @@ export default function ProductPricesPane({
               />
             )}
 
-            {activeForm === 'map-store' && mappingStore && (
-              <KrogerStoreMappingForm
-                store={mappingStore}
-                onSaved={(updatedStore) => {
-                  setStores((current) =>
-                    current.map((store) =>
-                      store.storeLocationId === updatedStore.storeLocationId
-                        ? updatedStore
-                        : store,
-                    ),
-                  );
-                  setMappingStore(null);
-                  setActiveForm(null);
-                  setSuccessMessage('Store mapping saved.');
-                }}
-                onCancel={() => {
-                  setMappingStore(null);
-                  setActiveForm(null);
-                }}
-              />
-            )}
           </div>
         </>
       )}

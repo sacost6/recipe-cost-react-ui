@@ -42,6 +42,12 @@ export function updateStoreLocation(
   );
 }
 
+export function deleteStoreLocation(storeLocationId: string): Promise<void> {
+  return apiRequest<void>(endpoints.storeLocations.detail(storeLocationId), {
+    method: 'DELETE',
+  });
+}
+
 export function searchKrogerLocations(
   zipCode: string,
   radiusInMiles: number,

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Button from '../../../components/Button';
 import {
@@ -18,14 +18,17 @@ import type {
 interface IngredientDensityPaneProps {
   ingredient: Ingredient;
   onDensityChange?: (density: IngredientDensity | null) => void;
+  openOnMount?: boolean;
 }
 
 export default function IngredientDensityPane({
   ingredient,
   onDensityChange,
+  openOnMount = false,
 }: IngredientDensityPaneProps) {
   const headingId = useId();
   const searchId = useId();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [density, setDensity] = useState<IngredientDensity | null>(null);
   const [query, setQuery] = useState(ingredient.name);
   const [foods, setFoods] = useState<UsdaFoodSearchResult[]>([]);
@@ -41,6 +44,15 @@ export default function IngredientDensityPane({
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (openOnMount && detailsRef.current) {
+      detailsRef.current.open = true;
+      window.requestAnimationFrame(() =>
+        detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      );
+    }
+  }, [openOnMount]);
 
   useEffect(() => {
     let ignore = false;
@@ -174,6 +186,8 @@ export default function IngredientDensityPane({
 
   return (
     <details
+      ref={detailsRef}
+      id="ingredient-density-section"
       aria-labelledby={headingId}
       className="group receipt-offset-shadow rounded-xl border border-border bg-surface"
     >

@@ -7,13 +7,12 @@ import { useProductContext } from '../features/products/ProductContext';
 import { listUserProductPrices } from '../features/products/api/product_price_api';
 import type { ProductPrice } from '../features/products/types/productPriceTypes';
 import { useRecipeContext } from '../features/recipes/RecipeContext';
-import { getRecipePricing } from '../features/recipes/api';
+import { getRecipesPricing } from '../features/recipes/api';
 import { listStoreLocations } from '../features/products/api/store_locations_api';
 import type { StoreLocation } from '../features/products/types/storeLocationTypes';
 import {
   LatestPricesPanel,
-  LatestRecipeCostPanel,
-  RecipeCostComparison,
+  YourRecipesAtStorePanel,
   RecipesPanel,
   SetupCompleteNote,
   SetupReceipt,
@@ -210,7 +209,7 @@ export default function OverviewPage() {
   const recipeRequestKey =
     selectedStore && recipes.length > 0
       ? `${selectedStore.storeLocationId}:${recipes
-          .map((recipe) => recipe.recipeId)
+          .map((recipe) => `${recipe.recipeId}:${recipe.version}`)
           .join(',')}:${pricingAttempt}`
       : null;
 
@@ -224,7 +223,10 @@ export default function OverviewPage() {
           setSelectedStoreId((current) =>
             locations.some((location) => location.storeLocationId === current)
               ? current
-              : (locations[0]?.storeLocationId ?? ''),
+              : locations.find(
+                    (location) =>
+                      location.storeLocationId === user?.defaultStoreLocationId,
+                  )?.storeLocationId ?? locations[0]?.storeLocationId ?? '',
           );
           setStoreError(null);
         }
@@ -242,7 +244,7 @@ export default function OverviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [storeLoadAttempt]);
+  }, [storeLoadAttempt, user?.defaultStoreLocationId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -278,31 +280,33 @@ export default function OverviewPage() {
     const currentRecipes = [...recipes];
 
     async function loadRecipePricing() {
-      const summaries: RecipePricingSummary[] = [];
-      const errors: string[] = [];
-
-      for (let index = 0; index < currentRecipes.length; index += 4) {
-        const batch = currentRecipes.slice(index, index + 4);
-        const results = await Promise.allSettled(
-          batch.map((recipe) => getRecipePricing(recipe.recipeId, storeId)),
-        );
-
-        results.forEach((result, batchIndex) => {
-          const recipe = batch[batchIndex];
-          if (result.status === 'fulfilled') {
-            summaries.push({ recipe, pricing: result.value });
-          } else {
-            errors.push(
-              result.reason instanceof Error
-                ? result.reason.message
-                : `Unable to calculate ${recipe.name}.`,
-            );
-          }
-        });
-      }
-
-      if (!cancelled) {
-        setPricingSnapshot({ key: requestKey, summaries, errors });
+      try {
+        const results = await getRecipesPricing(storeId);
+        if (!cancelled) {
+          const pricingByRecipeId = new Map(
+            results.map((pricing) => [pricing.recipeId, pricing]),
+          );
+          setPricingSnapshot({
+            key: requestKey,
+            summaries: currentRecipes.flatMap((recipe) => {
+              const pricing = pricingByRecipeId.get(recipe.recipeId);
+              return pricing ? [{ recipe, pricing }] : [];
+            }),
+            errors: [],
+          });
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setPricingSnapshot({
+            key: requestKey,
+            summaries: [],
+            errors: [
+              error instanceof Error
+                ? error.message
+                : 'Unable to calculate recipe costs.',
+            ],
+          });
+        }
       }
     }
 
@@ -349,11 +353,7 @@ export default function OverviewPage() {
     .map((item) => item.ingredient);
   const allIngredientsPriced =
     ingredients.length > 0 && pricedIngredientCount === ingredients.length;
-  const recipePriceIssue = latestRecipePricing?.lines.find(
-    (line) => line.issue,
-  );
   const priceTargetIngredientId =
-    recipePriceIssue?.ingredientId ??
     unpricedIngredients[0]?.ingredientId ??
     ingredients[0]?.ingredientId;
   const priceStepComplete = latestRecipe
@@ -377,14 +377,6 @@ export default function OverviewPage() {
     recipeCount > 0,
   ].findIndex((complete) => !complete);
   const allStepsComplete = completedCount === 4;
-  const latestCost =
-    latestRecipePricing?.isComplete &&
-    latestRecipePricing.costPerServing !== null
-      ? formatCost(
-          latestRecipePricing.costPerServing,
-          latestRecipePricing.currencyCode,
-        )
-      : '$–.––';
   const steps: SetupStep[] = [
     {
       label: 'Add an ingredient',
@@ -399,13 +391,13 @@ export default function OverviewPage() {
       detail: selectedStore ? formatStoreLabel(selectedStore) : 'none yet',
       action: 'Add a store',
       lockedNote: 'needs an ingredient',
-      to: '/stores',
+      to: '/stores?new=1',
     },
     {
       label: latestRecipe ? 'Complete recipe cost' : 'Record a price',
       complete: priceStepComplete,
       detail: latestRecipePricing
-        ? `${latestRecipePricing.lines.filter((line) => line.cost !== null).length} of ${latestRecipePricing.lines.length} priced`
+        ? `${latestRecipePricing.lineCount - latestRecipePricing.missingLineCount} of ${latestRecipePricing.lineCount} priced`
         : `${pricedIngredientCount} of ${ingredients.length} priced`,
       action: latestRecipe ? 'Complete cost' : 'Record a price',
       lockedNote: 'needs a store',
@@ -543,31 +535,17 @@ export default function OverviewPage() {
                 steps={steps}
                 activeStepIndex={activeStepIndex}
                 completedCount={completedCount}
-                costPerServing={latestCost}
-                totalMessage={
-                  latestRecipe
-                    ? 'Finish the missing recipe prices or unit conversions to show its cost.'
-                    : ingredients.length > 0
-                      ? 'Record a price for every ingredient to unlock recipe costing.'
-                      : 'Add an ingredient to start your cost estimate.'
-                }
               />
             )}
 
-            {allStepsComplete ? (
-              <>
-                <RecipeCostComparison
-                  summaries={currentPricing?.summaries ?? []}
-                  isLoading={isLoadingRecipePricing}
-                />
-                <UnpricedIngredientsPanel
-                  ingredients={unpricedIngredients}
-                  storeLabel={
-                    selectedStore ? formatStoreLabel(selectedStore) : null
-                  }
-                />
-              </>
-            ) : null}
+            {allStepsComplete && (
+              <UnpricedIngredientsPanel
+                ingredients={unpricedIngredients}
+                storeLabel={
+                  selectedStore ? formatStoreLabel(selectedStore) : null
+                }
+              />
+            )}
 
             {currentPricing?.errors.length ? (
               <ErrorNotice
@@ -599,11 +577,12 @@ export default function OverviewPage() {
               />
             ) : null}
             <RecipesPanel recipes={recipes} />
-            {allStepsComplete && latestRecipe && latestRecipePricing ? (
-              <LatestRecipeCostPanel
-                summary={{ recipe: latestRecipe, pricing: latestRecipePricing }}
+            {selectedStore && (
+              <YourRecipesAtStorePanel
+                summaries={currentPricing?.summaries ?? []}
+                storeLabel={formatStoreLabel(selectedStore)}
               />
-            ) : null}
+            )}
           </aside>
         </div>
       )}

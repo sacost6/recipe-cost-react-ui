@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import Button from '../../../components/Button';
 import DeleteButton from '../../../components/DeleteButton';
 import { useIngredientContext } from '../../ingredients/IngredientsContext';
@@ -14,11 +15,19 @@ import type {
   CreateRecipeIngredientInput,
   Recipe,
   RecipeIngredient,
+  RecipePricing,
 } from '../types';
-import { formatQuantity } from '../../ingredients/utils/formatters';
+import {
+  formatCurrency,
+  formatQuantity,
+} from '../../ingredients/utils/formatters';
+import type { StoreLocation } from '../../products/types/storeLocationTypes';
 
 interface RecipeIngredientsPaneProps {
   recipe: Recipe;
+  pricing?: RecipePricing | null;
+  pricingStore?: StoreLocation | null;
+  onLinesChanged?: () => void;
 }
 
 interface IngredientLineValues {
@@ -35,6 +44,9 @@ const emptyLine: IngredientLineValues = {
 
 export default function RecipeIngredientsPane({
   recipe,
+  pricing,
+  pricingStore,
+  onLinesChanged,
 }: RecipeIngredientsPaneProps) {
   const {
     ingredients,
@@ -154,6 +166,7 @@ export default function RecipeIngredientsPane({
       const created = await createRecipeIngredient(recipe.recipeId, input);
       setLines((current) => [...current, created]);
       setNewLine((current) => ({ ...current, quantity: '' }));
+      onLinesChanged?.();
     } catch (error) {
       setLineActionError(
         error instanceof Error
@@ -194,6 +207,7 @@ export default function RecipeIngredientsPane({
         ),
       );
       setEditingLineId(null);
+      onLinesChanged?.();
     } catch (error) {
       setLineActionError(
         error instanceof Error
@@ -214,6 +228,7 @@ export default function RecipeIngredientsPane({
       ),
     );
     if (editingLineId === line.recipeIngredientId) setEditingLineId(null);
+    onLinesChanged?.();
   }
 
   async function handleMoveLine(index: number, offset: -1 | 1) {
@@ -238,6 +253,7 @@ export default function RecipeIngredientsPane({
         ),
       );
       setLines(updatedLines);
+      onLinesChanged?.();
     } catch (error) {
       setLineActionError(
         error instanceof Error
@@ -314,6 +330,16 @@ export default function RecipeIngredientsPane({
         ))}
       </select>
     );
+  }
+
+  const pricingLines = new Map(
+    (pricing?.lines ?? []).map((line) => [line.recipeIngredientId, line]),
+  );
+
+  function formatLineCost(cost: string | null): string {
+    if (cost === null) return '—';
+    const value = Number(cost);
+    return Number.isFinite(value) ? formatCurrency(value) : cost;
   }
 
   return (
@@ -491,6 +517,9 @@ export default function RecipeIngredientsPane({
                   Unit
                 </th>
                 <th scope="col" className="px-3 py-3 text-right">
+                  Cost
+                </th>
+                <th scope="col" className="px-3 py-3 text-right">
                   Actions
                 </th>
               </tr>
@@ -501,6 +530,10 @@ export default function RecipeIngredientsPane({
                 const values = isEditing ? editingValues : selectedValues(line);
                 const ingredientName =
                   line.ingredient.name ?? `Ingredient ${line.ingredientId}`;
+                const priceLine = pricingLines.get(line.recipeIngredientId);
+                const storeLabel = pricingStore
+                  ? `${pricingStore.retailer.name} · ${pricingStore.city}`
+                  : 'the selected store';
 
                 return (
                   <tr
@@ -528,7 +561,40 @@ export default function RecipeIngredientsPane({
                           )}
                         </>
                       ) : (
-                        ingredientName
+                        <div>
+                          <span>{ingredientName}</span>
+                          {!isEditing && priceLine?.issue === 'missing_product' && (
+                            <Link
+                              to={`/ingredients/${line.ingredientId}`}
+                              state={{ openAddProduct: true }}
+                              className="mt-1 block text-xs font-medium text-primary underline underline-offset-2"
+                            >
+                              No product → Add one
+                            </Link>
+                          )}
+                          {!isEditing && priceLine?.issue === 'missing_price' && (
+                            <Link
+                              to={`/ingredients/${line.ingredientId}`}
+                              state={{
+                                openProductId: priceLine.productId,
+                                openPriceForm: true,
+                                storeLocationId: pricing?.storeLocationId,
+                              }}
+                              className="mt-1 block text-xs font-medium text-primary underline underline-offset-2"
+                            >
+                              No price at {storeLabel} → Log price
+                            </Link>
+                          )}
+                          {!isEditing && priceLine?.issue === 'missing_conversion' && (
+                            <Link
+                              to={`/ingredients/${line.ingredientId}`}
+                              state={{ openDensity: true }}
+                              className="mt-1 block text-xs font-medium text-primary underline underline-offset-2"
+                            >
+                              Needs density → Set conversion
+                            </Link>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="min-w-32 px-3 py-3">
@@ -585,6 +651,11 @@ export default function RecipeIngredientsPane({
                       ) : (
                         `${line.unit.name} (${line.unit.abbreviation})`
                       )}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-sm tabular-nums text-text">
+                      {isEditing
+                        ? '—'
+                        : formatLineCost(priceLine?.cost ?? null)}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">
                       <div className="flex items-center justify-end gap-1">

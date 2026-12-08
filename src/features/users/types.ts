@@ -1,6 +1,7 @@
 export interface User {
   userId: string;
   email: string;
+  defaultStoreLocationId: string | null;
 }
 
 export interface LoginInput {
@@ -23,6 +24,7 @@ export interface AuthContexType {
   isLoading: boolean;
   error: string | null;
   refreshUser: () => Promise<void>;
+  setDefaultStoreLocation: (storeLocationId: string | null) => Promise<void>;
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   changePassword: (input: ChangePasswordInput) => Promise<void>;

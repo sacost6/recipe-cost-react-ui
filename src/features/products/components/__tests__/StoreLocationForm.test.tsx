@@ -38,7 +38,7 @@ const savedLocation: StoreLocation = {
   retailerId: '2',
   retailer: { name: 'Kroger' },
   storeNumber: '00390',
-  krogerLocationId: '01400390',
+  krogerLocationId: null,
   addressLine1: '123 Main St',
   addressLine2: 'Suite 2',
   city: 'Maineville',
@@ -48,7 +48,7 @@ const savedLocation: StoreLocation = {
 };
 
 describe('StoreLocationForm Kroger search', () => {
-  it('fills and saves the selected Kroger location', async () => {
+  it('searches only after choosing a Kroger retailer and leaves linking for the store page', async () => {
     const user = userEvent.setup();
     const onCreated = vi.fn();
     vi.mocked(listRetailers).mockResolvedValue([
@@ -59,6 +59,10 @@ describe('StoreLocationForm Kroger search', () => {
 
     render(<StoreLocationForm onCreated={onCreated} onCancel={vi.fn()} />);
     await screen.findByRole('option', { name: 'Kroger' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Retailer' }), '2');
+    await user.click(
+      screen.getByRole('button', { name: 'Find this store on Kroger' }),
+    );
 
     await user.type(
       screen.getAllByRole('textbox', { name: 'ZIP code' })[0],
@@ -88,7 +92,6 @@ describe('StoreLocationForm Kroger search', () => {
         city: 'Maineville',
         stateCode: 'OH',
         postalCode: '45039',
-        krogerLocationId: '01400390',
       });
       expect(onCreated).toHaveBeenCalledWith(savedLocation);
     });

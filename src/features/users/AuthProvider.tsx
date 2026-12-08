@@ -12,6 +12,7 @@ import {
   registerUser,
   logoutUser,
   getCurrentUser,
+  updateDefaultStoreLocation,
 } from './api';
 import { AuthContext } from './AuthContext';
 
@@ -36,6 +37,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     input: ChangePasswordInput,
   ): Promise<void> => {
     await changePasswordUser(input);
+  };
+
+  const setDefaultStoreLocation = async (
+    storeLocationId: string | null,
+  ): Promise<void> => {
+    const updated = await updateDefaultStoreLocation(storeLocationId);
+    setUser(updated);
   };
 
   const logout = async (): Promise<void> => {
@@ -95,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         error,
         refreshUser,
+        setDefaultStoreLocation,
         login,
         logout,
         register,

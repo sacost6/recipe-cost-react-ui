@@ -6,6 +6,7 @@ import type {
   Recipe,
   RecipeIngredient,
   RecipePricing,
+  RecipePricingSummary,
   UpdateRecipeIngredientInput,
   UpdateRecipeInput,
 } from './types';
@@ -87,5 +88,13 @@ export function getRecipePricing(
 ): Promise<RecipePricing> {
   return apiRequest<RecipePricing>(
     endpoints.recipes.pricing(recipeId, storeLocationId),
+  );
+}
+
+export function getRecipesPricing(
+  storeLocationId: string,
+): Promise<RecipePricingSummary[]> {
+  return apiRequest<RecipePricingSummary[]>(
+    endpoints.recipes.pricingForAll(storeLocationId),
   );
 }

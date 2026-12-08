@@ -1,36 +1,54 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import Button from '../../../components/Button';
 import DeleteButton from '../../../components/DeleteButton';
-import type { Recipe } from '../types';
+import RowActionsMenu, {
+  rowActionsMenuItemClassName,
+} from '../../../components/RowActionsMenu';
+import { formatCurrency } from '../../ingredients/utils/formatters';
+import type { Recipe, RecipePricingSummary } from '../types';
 
 interface RecipeListProps {
   recipes: Recipe[];
   search: string;
+  pricingByRecipeId?: ReadonlyMap<string, RecipePricingSummary>;
+  isLoadingPricing?: boolean;
+  hasStore?: boolean;
   disabled?: boolean;
   onDelete?: (id: Recipe['recipeId']) => Promise<void>;
   onEdit?: (recipe: Recipe) => void;
 }
 
+function formatPrice(pricing: RecipePricingSummary): string {
+  const amount = pricing.isComplete
+    ? pricing.costPerServing
+    : (Number(pricing.knownSubtotal) / pricing.servings).toFixed(2);
+  if (amount === null) return '—';
+  const numeric = Number(amount);
+  return Number.isFinite(numeric)
+    ? formatCurrency(numeric)
+    : amount;
+}
+
 export default function RecipeList({
   recipes,
   search,
+  pricingByRecipeId = new Map(),
+  isLoadingPricing = false,
+  hasStore = true,
   disabled = false,
   onDelete,
   onEdit,
 }: RecipeListProps) {
   const [deletingRecipeId, setDeletingRecipeId] = useState<string | null>(null);
   const normalizedSearch = search.trim().toLowerCase();
-  const visibleRecipes = recipes.filter((recipe) => {
-    return (
-      recipe.name.toLowerCase().includes(normalizedSearch) ||
-      recipe.description?.toLowerCase().includes(normalizedSearch) === true
-    );
-  });
-  const showActions = Boolean(onEdit || onDelete);
+  const visibleRecipes = recipes.filter((recipe) =>
+    recipe.name.toLowerCase().includes(normalizedSearch) ||
+    recipe.description?.toLowerCase().includes(normalizedSearch) === true,
+  );
 
   async function handleDelete(recipeId: Recipe['recipeId']) {
     if (!onDelete || disabled || deletingRecipeId !== null) return;
-
     setDeletingRecipeId(recipeId);
     try {
       await onDelete(recipeId);
@@ -67,79 +85,85 @@ export default function RecipeList({
       {visibleRecipes.length === 0 ? (
         <p className="text-sm text-muted">No recipes match your search.</p>
       ) : (
-        <div className="w-full min-w-0 overflow-x-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="bg-background text-xs uppercase text-muted">
-              <tr>
-                <th scope="col" className="px-4 py-3">
-                  Recipe
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Description
-                </th>
-                <th scope="col" className="whitespace-nowrap px-4 py-3">
-                  Servings
-                </th>
-                {showActions && (
-                  <th
-                    scope="col"
-                    className="w-px whitespace-nowrap px-4 py-3 text-right"
+        <ul className="space-y-3">
+          {visibleRecipes.map((recipe) => {
+            const isDeleting = deletingRecipeId === recipe.recipeId;
+            const rowDisabled = disabled || isDeleting;
+            const pricing = pricingByRecipeId.get(recipe.recipeId);
+            const pricedCount = pricing
+              ? pricing.lineCount - pricing.missingLineCount
+              : 0;
+            return (
+              <li
+                key={recipe.recipeId}
+                className="group rounded-xl border border-border bg-surface transition-colors hover:border-primary/40 hover:bg-green-50/30"
+              >
+                <div className="flex items-center gap-4 p-4 sm:p-5">
+                  <Link
+                    to={`/recipes/${recipe.recipeId}`}
+                    aria-disabled={rowDisabled}
+                    className={`min-w-0 flex-1 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${rowDisabled ? 'pointer-events-none opacity-50' : ''}`}
                   >
-                    Actions
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {visibleRecipes.map((recipe) => {
-                const isDeleting = deletingRecipeId === recipe.recipeId;
-                const rowDisabled = disabled || isDeleting;
+                    <h2 className="truncate text-lg font-semibold text-text">
+                      {recipe.name}
+                    </h2>
+                    <p className="mt-1 line-clamp-1 text-sm text-muted">
+                      {recipe.servings} {recipe.servings === 1 ? 'serving' : 'servings'}
+                      {recipe.description ? ` · ${recipe.description}` : ''}
+                    </p>
+                  </Link>
 
-                return (
-                  <tr
-                    key={recipe.recipeId}
-                    className="border-t border-border transition-colors hover:bg-green-50"
-                  >
-                    <th scope="row" className="px-4 py-3 font-medium">
-                      <Button
-                        to={`/recipes/${recipe.recipeId}`}
-                        variant="plain"
-                        disabled={rowDisabled}
-                        className="inline-flex min-h-9 items-center gap-2 rounded text-left font-medium text-primary hover:underline"
+                  <div className="shrink-0 text-right">
+                    {isLoadingPricing ? (
+                      <p role="status" className="text-sm text-muted">
+                        Loading…
+                      </p>
+                    ) : !hasStore ? (
+                      <Link
+                        to="/stores?new=1"
+                        className="text-sm font-medium text-primary underline"
                       >
-                        {recipe.name}
-                        <span aria-hidden="true">→</span>
-                      </Button>
-                    </th>
-                    <td className="max-w-md px-4 py-3 text-muted">
-                      <span className="line-clamp-2">
-                        {recipe.description || '—'}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-muted">
-                      {recipe.servings}
-                    </td>
-                    {showActions && (
-                      <td className="w-px whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center justify-end gap-3">
+                        Add a store
+                      </Link>
+                    ) : pricing ? (
+                      <>
+                        <p className="font-mono text-lg font-semibold tabular-nums text-text">
+                          {pricing.isComplete ? '' : 'At least '}
+                          {formatPrice(pricing)}
+                          <span className="ml-1 text-xs font-normal text-muted">
+                            / serving
+                          </span>
+                        </p>
+                        {!pricing.isComplete && (
+                          <p className="text-xs text-muted">
+                            {pricedCount} of {pricing.lineCount} priced
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-sm text-muted">Cost unavailable</p>
+                    )}
+                  </div>
+
+                  {(onEdit || onDelete) && (
+                    <RowActionsMenu label={`More actions for ${recipe.name}`}>
+                      {(close) => (
+                        <>
                           {onEdit && (
-                            <Button
+                            <button
                               type="button"
-                              variant="plain"
-                              className="inline-flex min-h-9 items-center justify-center rounded-md px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-slate-100 hover:text-text"
-                              aria-label={`Edit ${recipe.name}`}
+                              className={rowActionsMenuItemClassName}
                               disabled={rowDisabled}
-                              onClick={() => onEdit(recipe)}
+                              onClick={() => {
+                                close();
+                                onEdit(recipe);
+                              }}
                             >
-                              Edit
-                            </Button>
+                              Edit recipe
+                            </button>
                           )}
                           {onDelete && (
-                            <div
-                              className={
-                                onEdit ? 'border-l border-border pl-3' : ''
-                              }
-                            >
+                            <div className="px-1 py-1">
                               <DeleteButton
                                 itemName={recipe.name}
                                 disabled={rowDisabled}
@@ -147,15 +171,15 @@ export default function RecipeList({
                               />
                             </div>
                           )}
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                        </>
+                      )}
+                    </RowActionsMenu>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );

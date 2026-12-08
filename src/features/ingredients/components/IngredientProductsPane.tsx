@@ -31,6 +31,9 @@ interface IngredientProductsPaneProps {
   onPricesChanged?: () => void;
   /** Open the Add product drawer on first render. */
   openCreateOnMount?: boolean;
+  initialExpandProductId?: string;
+  openPriceForm?: boolean;
+  initialStoreLocationId?: string;
   ref?: Ref<IngredientProductsPaneHandle>;
 }
 
@@ -42,6 +45,9 @@ export default function IngredientProductsPane({
   latestPriceLabelByProduct,
   onPricesChanged,
   openCreateOnMount = false,
+  initialExpandProductId,
+  openPriceForm = false,
+  initialStoreLocationId,
   ref,
 }: IngredientProductsPaneProps) {
   const headingId = useId();
@@ -88,6 +94,26 @@ export default function IngredientProductsPane({
   const ingredientProducts = products.filter(
     (product) => product.ingredientId === ingredient.ingredientId,
   );
+
+  useEffect(() => {
+    if (isLoading || error !== null || showProductForm) return;
+    const targetProductId =
+      initialExpandProductId ??
+      (openPriceForm ? ingredientProducts[0]?.productId : undefined);
+    if (
+      targetProductId &&
+      ingredientProducts.some((product) => product.productId === targetProductId)
+    ) {
+      setExpandedProductId(targetProductId);
+    }
+  }, [
+    error,
+    ingredientProducts,
+    initialExpandProductId,
+    isLoading,
+    openPriceForm,
+    showProductForm,
+  ]);
 
   function openAction(next: ProductAction): void {
     setMessage(null);
@@ -216,6 +242,12 @@ export default function IngredientProductsPane({
             key={product.productId}
             product={product}
             onPriceSaved={() => onPricesChanged?.()}
+            openPriceOnMount={
+              openPriceForm &&
+              product.productId ===
+                (initialExpandProductId ?? ingredientProducts[0]?.productId)
+            }
+            initialStoreLocationId={initialStoreLocationId}
           />
         )}
       />

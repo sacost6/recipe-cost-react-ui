@@ -62,6 +62,7 @@ export default function KrogerStoreMappingForm({
 
       <KrogerLocationSearch
         initialZipCode={store.postalCode ?? ''}
+        description="Select your store to fill in its Kroger location ID."
         onSelect={(location) => {
           setKrogerLocationId(location.locationId);
           setSelectedLocationName(`${location.name} (${location.chain})`);

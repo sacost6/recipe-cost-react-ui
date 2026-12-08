@@ -6,11 +6,13 @@ import { inputClassName } from '../utils/classNames';
 
 interface KrogerLocationSearchProps {
   initialZipCode?: string;
+  description?: string;
   onSelect: (location: KrogerLocation) => void;
 }
 
 export default function KrogerLocationSearch({
   initialZipCode = '',
+  description = 'Search Kroger and its affiliated chains by ZIP code, then select a location.',
   onSelect,
 }: KrogerLocationSearchProps) {
   const [zipCode, setZipCode] = useState(initialZipCode);
@@ -50,10 +52,7 @@ export default function KrogerLocationSearch({
     <section className="space-y-3 rounded-lg border border-border p-4">
       <div>
         <h4 className="font-semibold text-text">Find a Kroger-family store</h4>
-        <p className="text-sm text-muted">
-          Search Kroger and its affiliated chains by ZIP code. Select a result
-          to fill in the location and Kroger ID.
-        </p>
+        <p className="text-sm text-muted">{description}</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto]">

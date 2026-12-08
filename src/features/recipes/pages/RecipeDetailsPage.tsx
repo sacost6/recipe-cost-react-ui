@@ -1,13 +1,34 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Button from '../../../components/Button';
+import type { StoreLocation } from '../../products/types/storeLocationTypes';
 import { useRecipeContext } from '../RecipeContext';
 import RecipeInstructionsMarkdown from '../components/RecipeInstructionsMarkdown';
 import RecipeIngredientsPane from '../components/RecipeIngredientsPane';
 import RecipePricingPane from '../components/RecipePricingPane';
+import type { RecipePricing } from '../types';
 
 export default function RecipeDetailsPage() {
   const { recipeId } = useParams<{ recipeId: string }>();
   const { recipes, isLoading, error, refreshRecipes } = useRecipeContext();
+  const [pricing, setPricing] = useState<RecipePricing | null>(null);
+  const [pricingStore, setPricingStore] = useState<StoreLocation | null>(null);
+  const [pricingRefreshKey, setPricingRefreshKey] = useState(0);
+
+  const handlePricingChange = useCallback((next: RecipePricing | null) => {
+    setPricing(next);
+  }, []);
+  const handleStoreChange = useCallback((store: StoreLocation | null) => {
+    setPricingStore(store);
+  }, []);
+  const handleLinesChanged = useCallback(() => {
+    setPricingRefreshKey((current) => current + 1);
+  }, []);
+
+  useEffect(() => {
+    setPricing(null);
+    setPricingStore(null);
+  }, [recipeId]);
 
   const recipe = recipes.find((item) => item.recipeId === recipeId);
 
@@ -49,12 +70,27 @@ export default function RecipeDetailsPage() {
             </p>
           </header>
 
-          <RecipeIngredientsPane key={recipe.recipeId} recipe={recipe} />
-
-          <RecipePricingPane
-            key={`pricing-${recipe.recipeId}`}
-            recipe={recipe}
-          />
+          <div className="grid items-start gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] min-[900px]:gap-8">
+            <div className="order-2 min-w-0 min-[900px]:order-1">
+              <RecipeIngredientsPane
+                key={recipe.recipeId}
+                recipe={recipe}
+                pricing={pricing}
+                pricingStore={pricingStore}
+                onLinesChanged={handleLinesChanged}
+              />
+            </div>
+            <aside className="order-1 min-w-0 min-[900px]:sticky min-[900px]:top-24 min-[900px]:order-2">
+              <RecipePricingPane
+                key={`pricing-${recipe.recipeId}`}
+                recipe={recipe}
+                refreshKey={pricingRefreshKey}
+                pricing={pricing}
+                onPricingChange={handlePricingChange}
+                onStoreChange={handleStoreChange}
+              />
+            </aside>
+          </div>
 
           <section
             aria-labelledby="recipe-instructions-heading"

@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Button from '../../../components/Button';
-import { createStoreLocation, listRetailers } from '../api/store_locations_api';
+import {
+  createStoreLocation,
+  listRetailers,
+  updateStoreLocation,
+} from '../api/store_locations_api';
 import type {
   CreateStoreLocationInput,
   KrogerLocation,
@@ -10,6 +14,7 @@ import type {
 } from '../types/storeLocationTypes';
 import { inputClassName } from '../utils/classNames';
 import KrogerLocationSearch from './KrogerLocationSearch';
+import { isKrogerFamilyRetailer } from '../utils/retailers';
 
 const US_STATES = [
   'AL',
@@ -67,28 +72,34 @@ const US_STATES = [
 interface StoreLocationFormProps {
   onCreated: (location: StoreLocation) => void;
   onCancel: () => void;
+  initialStore?: StoreLocation;
 }
 
 export default function StoreLocationForm({
   onCreated,
   onCancel,
+  initialStore,
 }: StoreLocationFormProps) {
   const [retailers, setRetailers] = useState<Retailer[]>([]);
-  const [selectedRetailerId, setSelectedRetailerId] = useState('');
-  const [streetName, setStreetName] = useState('');
-  const [addressLine2, setAddressLine2] = useState('');
-  const [city, setCity] = useState('');
-  const [stateCode, setStateCode] = useState('');
-  const [postalCode, setPostalCode] = useState('');
-  const [storeNumber, setStoreNumber] = useState('');
-  const [krogerLocationId, setKrogerLocationId] = useState('');
+  const [selectedRetailerId, setSelectedRetailerId] = useState(
+    initialStore?.retailerId ?? '',
+  );
+  const [streetName, setStreetName] = useState(initialStore?.addressLine1 ?? '');
+  const [addressLine2, setAddressLine2] = useState(initialStore?.addressLine2 ?? '');
+  const [city, setCity] = useState(initialStore?.city ?? '');
+  const [stateCode, setStateCode] = useState(initialStore?.stateCode ?? '');
+  const [postalCode, setPostalCode] = useState(initialStore?.postalCode ?? '');
+  const [storeNumber, setStoreNumber] = useState(initialStore?.storeNumber ?? '');
+  const [showKrogerSearch, setShowKrogerSearch] = useState(false);
   const [isLoadingRetailers, setIsLoadingRetailers] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const selectedRetailer = retailers.find(
     (retailer) => retailer.retailerId === selectedRetailerId,
   );
-  const isKroger = selectedRetailer?.name.toLowerCase() === 'kroger';
+  const isKrogerFamily = selectedRetailer
+    ? isKrogerFamilyRetailer(selectedRetailer.name)
+    : false;
 
   function handleKrogerLocationSelect(location: KrogerLocation): void {
     setStreetName(location.addressLine1);
@@ -97,7 +108,7 @@ export default function StoreLocationForm({
     setStateCode(location.stateCode);
     setPostalCode(location.postalCode ?? '');
     setStoreNumber(location.storeNumber ?? '');
-    setKrogerLocationId(location.locationId);
+    setShowKrogerSearch(false);
     const normalizedChain = location.chain
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '');
@@ -106,11 +117,8 @@ export default function StoreLocationForm({
         retailer.name.toLowerCase().replace(/[^a-z0-9]/g, '') ===
         normalizedChain,
     );
-    const krogerRetailer = retailers.find(
-      (retailer) => retailer.name.toLowerCase() === 'kroger',
-    );
     setSelectedRetailerId(
-      matchingRetailer?.retailerId ?? krogerRetailer?.retailerId ?? '',
+      matchingRetailer?.retailerId ?? selectedRetailerId,
     );
   }
 
@@ -155,13 +163,15 @@ export default function StoreLocationForm({
       city: city.trim(),
       stateCode,
       postalCode: postalCode.trim() || null,
-      ...(krogerLocationId.trim()
-        ? { krogerLocationId: krogerLocationId.trim() }
+      ...(initialStore && initialStore.retailerId !== selectedRetailerId
+        ? { krogerLocationId: null }
         : {}),
     };
 
     try {
-      const location = await createStoreLocation(input);
+      const location = initialStore
+        ? await updateStoreLocation(initialStore.storeLocationId, input)
+        : await createStoreLocation(input);
       onCreated(location);
     } catch (error) {
       setFormError(
@@ -174,14 +184,9 @@ export default function StoreLocationForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <h3 className="font-semibold text-text">Add store location</h3>
-
-      <KrogerLocationSearch onSelect={handleKrogerLocationSelect} />
-      {krogerLocationId && (
-        <p role="status" className="text-sm text-muted">
-          Selected Kroger location ID: {krogerLocationId}
-        </p>
-      )}
+      <h3 className="font-semibold text-text">
+        {initialStore ? 'Edit store location' : 'Add store location'}
+      </h3>
 
       {isLoadingRetailers && (
         <p role="status" className="text-sm text-muted">
@@ -206,7 +211,7 @@ export default function StoreLocationForm({
             value={selectedRetailerId}
             onChange={(event) => {
               setSelectedRetailerId(event.target.value);
-              setKrogerLocationId('');
+              setShowKrogerSearch(false);
             }}
             className={inputClassName}
           >
@@ -290,26 +295,27 @@ export default function StoreLocationForm({
             className={inputClassName}
           />
         </label>
-        {isKroger && (
-          <label className="block sm:col-span-2">
-            <span className="mb-1 block text-sm">
-              Kroger location ID (optional)
-            </span>
-            <input
-              type="text"
-              maxLength={30}
-              value={krogerLocationId}
-              placeholder="Enter the location ID used by Kroger"
-              onChange={(event) => setKrogerLocationId(event.target.value)}
-              className={inputClassName}
-            />
-            <span className="mt-1 block text-sm text-muted">
-              Map this address to a Kroger store to make it eligible for price
-              syncing.
-            </span>
-          </label>
-        )}
       </fieldset>
+
+      {isKrogerFamily && (
+        <div className="space-y-3">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setShowKrogerSearch((current) => !current)}
+          >
+            {showKrogerSearch ? 'Hide Kroger search' : 'Find this store on Kroger'}
+          </Button>
+          {showKrogerSearch && (
+            <KrogerLocationSearch
+              key={`${selectedRetailerId}:${postalCode}`}
+              initialZipCode={postalCode}
+              description="Select a result to fill in this store's address. Link its Kroger location ID from the store card after saving."
+              onSelect={handleKrogerLocationSelect}
+            />
+          )}
+        </div>
+      )}
 
       {formError && (
         <p role="alert" className="text-sm text-red-700">
@@ -327,7 +333,7 @@ export default function StoreLocationForm({
             isLoadingRetailers || retailers.length === 0 || isSubmitting
           }
         >
-          {isSubmitting ? 'Saving...' : 'Save location'}
+          {isSubmitting ? 'Saving...' : initialStore ? 'Save changes' : 'Save location'}
         </Button>
       </div>
     </form>

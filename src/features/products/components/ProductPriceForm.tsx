@@ -1,17 +1,15 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Button from '../../../components/Button';
+import Drawer from '../../../components/Drawer';
+import { useAuth } from '../../users/AuthContext';
 import { formatQuantity } from '../../ingredients/utils/formatters';
 import type { CreateProductPriceInput } from '../types/productPriceTypes';
 import type { Product, Unit } from '../types/productTypes';
-import type {
-  CreateStoreLocationInput,
-  Retailer,
-  StoreLocation,
-} from '../types/storeLocationTypes';
-import { createStoreLocation, listRetailers } from '../api/store_locations_api';
+import type { StoreLocation } from '../types/storeLocationTypes';
 import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
 import { inputClassName } from '../utils/classNames';
+import StoreLocationForm from './StoreLocationForm';
 
 const NEW_STORE = '__new_store__';
 
@@ -20,6 +18,7 @@ interface ProductPriceFormProps {
   unit: Unit | undefined;
   densityGramsPerMl?: number | null;
   stores: StoreLocation[];
+  preferredStoreLocationId?: string;
   title?: string;
   onSubmit: (input: CreateProductPriceInput) => Promise<void>;
   onStoreCreated: (store: StoreLocation) => void;
@@ -50,11 +49,13 @@ export default function ProductPriceForm({
   unit,
   densityGramsPerMl,
   stores,
+  preferredStoreLocationId,
   title = 'Add price',
   onSubmit,
   onStoreCreated,
   onCancel,
 }: ProductPriceFormProps) {
+  const { user } = useAuth();
   const headingId = useId();
   const storeSelectId = useId();
   const priceId = useId();
@@ -65,24 +66,19 @@ export default function ProductPriceForm({
     getLocalDateValue(new Date()),
   );
   const [selectedStoreLocationId, setSelectedStoreLocationId] = useState(
-    () => stores[0]?.storeLocationId ?? NEW_STORE,
+    () =>
+      stores.find(
+        (store) =>
+          store.storeLocationId ===
+          (preferredStoreLocationId ?? user?.defaultStoreLocationId),
+      )?.storeLocationId ?? stores[0]?.storeLocationId ?? NEW_STORE,
   );
-  const [retailers, setRetailers] = useState<Retailer[]>([]);
-  const [retailerLoadAttempt, setRetailerLoadAttempt] = useState(0);
-  const [isLoadingRetailers, setIsLoadingRetailers] = useState(
-    () => stores.length === 0,
-  );
-  const [retailerError, setRetailerError] = useState<string | null>(null);
-  const [retailerId, setRetailerId] = useState('');
-  const [streetName, setStreetName] = useState('');
-  const [city, setCity] = useState('');
-  const [stateCode, setStateCode] = useState('');
-  const [isCreatingStore, setIsCreatingStore] = useState(false);
+  const [showStoreForm, setShowStoreForm] = useState(() => stores.length === 0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const isAddingStore = selectedStoreLocationId === NEW_STORE;
-  const disabled = isSubmitting || isCreatingStore;
+  const disabled = isSubmitting;
   const unitPrice = getPackageUnitPrice(
     price,
     product,
@@ -90,81 +86,6 @@ export default function ProductPriceForm({
     densityGramsPerMl,
   );
   const packageSize = `${formatQuantity(Number(product.packageQuantity))} ${unit?.abbreviation ?? 'unit'}`;
-
-  useEffect(() => {
-    if (!isAddingStore) return;
-
-    let cancelled = false;
-    void listRetailers()
-      .then((loaded) => {
-        if (!cancelled) {
-          setRetailers(loaded);
-          setRetailerId(
-            loaded.find((retailer) => retailer.name.toLowerCase() === 'kroger')
-              ?.retailerId ??
-              loaded[0]?.retailerId ??
-              '',
-          );
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setRetailerError(
-            error instanceof Error ? error.message : 'Unable to load stores.',
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingRetailers(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAddingStore, retailerLoadAttempt]);
-
-  function retryRetailers(): void {
-    setRetailerError(null);
-    setIsLoadingRetailers(true);
-    setRetailerLoadAttempt((current) => current + 1);
-  }
-
-  async function handleCreateStore(): Promise<void> {
-    if (isCreatingStore) return;
-    setFormError(null);
-    const input: CreateStoreLocationInput = {
-      retailerId,
-      streetName: streetName.trim(),
-      city: city.trim(),
-      stateCode: stateCode.trim().toUpperCase(),
-    };
-
-    if (
-      !input.retailerId ||
-      !input.streetName ||
-      !input.city ||
-      !input.stateCode
-    ) {
-      setFormError('Complete the store, street, city, and state fields.');
-      return;
-    }
-
-    setIsCreatingStore(true);
-    try {
-      const created = await createStoreLocation(input);
-      onStoreCreated(created);
-      setSelectedStoreLocationId(created.storeLocationId);
-      setStreetName('');
-      setCity('');
-      setStateCode('');
-    } catch (error) {
-      setFormError(
-        error instanceof Error ? error.message : 'Unable to add this store.',
-      );
-    } finally {
-      setIsCreatingStore(false);
-    }
-  }
 
   async function handleSubmit(
     event: SubmitEvent<HTMLFormElement>,
@@ -207,6 +128,7 @@ export default function ProductPriceForm({
   }
 
   return (
+    <>
     <form
       onSubmit={(event) => void handleSubmit(event)}
       aria-labelledby={headingId}
@@ -228,10 +150,8 @@ export default function ProductPriceForm({
             onChange={(event) => {
               const nextStoreId = event.target.value;
               setSelectedStoreLocationId(nextStoreId);
-              if (nextStoreId === NEW_STORE && retailers.length === 0) {
-                setIsLoadingRetailers(true);
-                setRetailerError(null);
-              }
+              setFormError(null);
+              if (nextStoreId === NEW_STORE) setShowStoreForm(true);
             }}
             className={`${inputClassName} ${isAddingStore ? 'text-muted' : ''}`}
           >
@@ -249,104 +169,6 @@ export default function ProductPriceForm({
             )}
           </select>
         </label>
-
-        {isAddingStore && (
-          <div className="grid gap-3 border-l-2 border-butter pl-4 sm:col-span-2 sm:grid-cols-2">
-            <p className="text-sm font-medium text-text sm:col-span-2">
-              Add a store here to keep recording this price.
-            </p>
-            <label className="block sm:col-span-2">
-              <span className="mb-1 block text-sm text-text">Retailer</span>
-              <select
-                required
-                value={retailerId}
-                disabled={isLoadingRetailers || retailers.length === 0}
-                onChange={(event) => setRetailerId(event.target.value)}
-                className={`${inputClassName} ${!retailerId ? 'text-muted' : ''}`}
-              >
-                <option value="">
-                  {isLoadingRetailers
-                    ? 'Loading retailers…'
-                    : 'Select a retailer'}
-                </option>
-                {retailers.map((retailer) => (
-                  <option key={retailer.retailerId} value={retailer.retailerId}>
-                    {retailer.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block sm:col-span-2">
-              <span className="mb-1 block text-sm text-text">
-                Street address
-              </span>
-              <input
-                required
-                autoComplete="street-address"
-                value={streetName}
-                placeholder="e.g. 123 Main Street"
-                onChange={(event) => setStreetName(event.target.value)}
-                className={inputClassName}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm text-text">City</span>
-              <input
-                required
-                autoComplete="address-level2"
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-                className={inputClassName}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-sm text-text">State</span>
-              <input
-                required
-                autoComplete="address-level1"
-                maxLength={2}
-                value={stateCode}
-                placeholder="e.g. IL"
-                onChange={(event) => setStateCode(event.target.value)}
-                className={inputClassName}
-              />
-            </label>
-            {retailerError && (
-              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-                <p role="alert" className="text-sm text-red-700">
-                  {retailerError}
-                </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="px-3 py-1.5 text-xs"
-                  onClick={retryRetailers}
-                >
-                  Retry
-                </Button>
-              </div>
-            )}
-            {!isLoadingRetailers &&
-              retailers.length === 0 &&
-              !retailerError && (
-                <p className="text-sm text-muted sm:col-span-2">
-                  No retailers are available to add yet.
-                </p>
-              )}
-            <div className="sm:col-span-2">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={
-                  isLoadingRetailers || retailers.length === 0 || disabled
-                }
-                onClick={() => void handleCreateStore()}
-              >
-                {isCreatingStore ? 'Adding store…' : 'Save store'}
-              </Button>
-            </div>
-          </div>
-        )}
 
         <label className="block" htmlFor={priceId}>
           <span className="mb-1 block text-sm font-medium text-text">
@@ -430,5 +252,46 @@ export default function ProductPriceForm({
         </Button>
       </div>
     </form>
+    {showStoreForm && (
+        <Drawer
+          title="Add store"
+          closeLabel="Close store form"
+          onClose={() => {
+            setShowStoreForm(false);
+            if (stores.length === 0) {
+              onCancel?.();
+              return;
+            }
+            setSelectedStoreLocationId(
+              stores.find(
+                (store) =>
+                  store.storeLocationId === user?.defaultStoreLocationId,
+              )?.storeLocationId ?? stores[0]?.storeLocationId ?? NEW_STORE,
+            );
+          }}
+        >
+          <StoreLocationForm
+            onCreated={(store) => {
+              onStoreCreated(store);
+              setSelectedStoreLocationId(store.storeLocationId);
+              setShowStoreForm(false);
+            }}
+            onCancel={() => {
+              setShowStoreForm(false);
+              if (stores.length === 0) {
+                onCancel?.();
+                return;
+              }
+              setSelectedStoreLocationId(
+                stores.find(
+                  (store) =>
+                    store.storeLocationId === user?.defaultStoreLocationId,
+                )?.storeLocationId ?? stores[0]?.storeLocationId ?? NEW_STORE,
+              );
+            }}
+          />
+        </Drawer>
+    )}
+    </>
   );
 }

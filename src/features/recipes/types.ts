@@ -61,6 +61,20 @@ export interface RecipePricing {
   isComplete: boolean;
 }
 
+export interface RecipePricingSummary {
+  recipeId: string;
+  recipeName: string;
+  storeLocationId: string;
+  servings: number;
+  knownSubtotal: string;
+  totalCost: string | null;
+  costPerServing: string | null;
+  currencyCode: string | null;
+  isComplete: boolean;
+  missingLineCount: number;
+  lineCount: number;
+}
+
 export interface CreateRecipeIngredientInput {
   ingredientId: string;
   quantity: string;

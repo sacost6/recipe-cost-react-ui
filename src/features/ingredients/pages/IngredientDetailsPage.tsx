@@ -16,6 +16,10 @@ import type { IngredientDensity } from '../types/densityTypes';
 
 export interface IngredientDetailsLocationState {
   openAddProduct?: boolean;
+  openProductId?: string | null;
+  openPriceForm?: boolean;
+  storeLocationId?: string;
+  openDensity?: boolean;
 }
 
 function formatShortDate(value: string): string {
@@ -29,18 +33,15 @@ export default function IngredientDetailsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const productsPaneRef = useRef<IngredientProductsPaneHandle>(null);
-  // Read once: a brand-new ingredient opens straight into Add product.
-  const [openAddProductOnMount] = useState(
-    () =>
-      (location.state as IngredientDetailsLocationState | null)
-        ?.openAddProduct === true,
+  const [initialActions] = useState<IngredientDetailsLocationState>(
+    () => (location.state as IngredientDetailsLocationState | null) ?? {},
   );
 
   useEffect(() => {
     // Clear the flag so a reload or Back doesn't reopen the drawer.
-    if (
-      (location.state as IngredientDetailsLocationState | null)?.openAddProduct
-    ) {
+    const state =
+      (location.state as IngredientDetailsLocationState | null) ?? {};
+    if (Object.values(state).some(Boolean)) {
       void navigate(location.pathname, { replace: true, state: null });
     }
   }, [location.pathname, location.state, navigate]);
@@ -225,7 +226,10 @@ export default function IngredientDetailsPage() {
                 priceCountByProduct={priceOverview.priceCountByProduct}
                 latestPriceLabelByProduct={latestPriceLabelByProduct}
                 onPricesChanged={priceOverview.refresh}
-                openCreateOnMount={openAddProductOnMount}
+                openCreateOnMount={initialActions.openAddProduct === true}
+                initialExpandProductId={initialActions.openProductId ?? undefined}
+                openPriceForm={initialActions.openPriceForm === true}
+                initialStoreLocationId={initialActions.storeLocationId}
               />
               <IngredientDensityPane
                 key={`density-${ingredient.ingredientId}`}
@@ -236,6 +240,7 @@ export default function IngredientDetailsPage() {
                     density: nextDensity,
                   })
                 }
+                openOnMount={initialActions.openDensity === true}
               />
             </div>
 

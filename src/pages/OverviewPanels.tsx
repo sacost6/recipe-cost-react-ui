@@ -2,7 +2,10 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import CountUp from '../components/CountUp';
 import type { Ingredient } from '../features/ingredients/types';
-import type { Recipe, RecipePricing } from '../features/recipes/types';
+import type {
+  Recipe,
+  RecipePricingSummary as RecipePricingResult,
+} from '../features/recipes/types';
 import { formatCurrency } from '../features/ingredients/utils/formatters';
 
 export interface SetupStep {
@@ -16,7 +19,7 @@ export interface SetupStep {
 
 export interface RecipePricingSummary {
   recipe: Recipe;
-  pricing: RecipePricing;
+  pricing: RecipePricingResult;
 }
 
 export interface LatestPriceRow {
@@ -32,14 +35,10 @@ export function SetupReceipt({
   steps,
   activeStepIndex,
   completedCount,
-  costPerServing,
-  totalMessage,
 }: {
   steps: SetupStep[];
   activeStepIndex: number;
   completedCount: number;
-  costPerServing: string;
-  totalMessage?: string;
 }) {
   return (
     <section
@@ -141,29 +140,6 @@ export function SetupReceipt({
           );
         })}
       </ol>
-
-      <div className="mt-5 flex items-center gap-3 rounded-xl bg-ink px-4 py-4 text-white shadow-sm sm:px-5">
-        <span className="shrink-0 text-sm font-medium sm:text-base">
-          Cost per serving
-        </span>
-        <span
-          aria-hidden="true"
-          className="receipt-leader border-b-butter/50"
-        />
-        <span
-          key={costPerServing}
-          aria-label={`Cost per serving ${costPerServing}`}
-          className={`shrink-0 rounded-md border-2 border-dashed border-butter/80 px-3 py-1 font-mono text-lg font-bold tabular-nums text-butter sm:text-xl ${
-            costPerServing !== '$–.––' ? 'dashboard-total-land' : ''
-          }`}
-        >
-          {costPerServing}
-        </span>
-      </div>
-
-      {costPerServing === '$–.––' && totalMessage && (
-        <p className="mt-3 text-xs text-muted">{totalMessage}</p>
-      )}
     </section>
   );
 }
@@ -441,74 +417,6 @@ export function SetupCompleteNote({
   );
 }
 
-export function RecipeCostComparison({
-  summaries,
-  isLoading,
-}: {
-  summaries: RecipePricingSummary[];
-  isLoading: boolean;
-}) {
-  const priced = summaries
-    .filter(
-      ({ pricing }) => pricing.isComplete && pricing.costPerServing !== null,
-    )
-    .sort(
-      (first, second) =>
-        Number(first.pricing.costPerServing) -
-        Number(second.pricing.costPerServing),
-    );
-
-  return (
-    <section
-      aria-labelledby="recipe-cost-comparison-heading"
-      className="receipt-paper receipt-offset-shadow relative border-x border-t border-border bg-surface p-5 sm:p-6"
-    >
-      <h2
-        id="recipe-cost-comparison-heading"
-        className="mb-3 mt-0 font-serif text-xl font-medium tracking-[-0.02em] text-text"
-      >
-        Cost per serving
-      </h2>
-      {isLoading ? (
-        <p role="status" className="text-sm text-muted">
-          Comparing recipe costs…
-        </p>
-      ) : priced.length > 0 ? (
-        <div className="space-y-1">
-          <RecipeCostRow label="Lowest" summary={priced[0]} />
-          <RecipeCostRow label="Highest" summary={priced[priced.length - 1]} />
-        </div>
-      ) : (
-        <p className="text-sm text-muted">
-          Recipe costs will appear after all ingredient prices are ready.
-        </p>
-      )}
-    </section>
-  );
-}
-
-function RecipeCostRow({
-  label,
-  summary,
-}: {
-  label: string;
-  summary: RecipePricingSummary;
-}) {
-  return (
-    <Link
-      to={`/recipes/${summary.recipe.recipeId}`}
-      className="receipt-row flex min-h-10 items-baseline gap-2 rounded px-1 py-2 text-sm text-text transition-transform motion-safe:transition-transform motion-safe:hover:translate-x-1 hover:bg-background"
-    >
-      <span className="shrink-0 text-muted">{label}</span>
-      <span className="min-w-0 truncate">{summary.recipe.name}</span>
-      <span aria-hidden="true" className="receipt-leader" />
-      <span className="shrink-0 font-mono font-semibold tabular-nums text-text">
-        {formatCurrency(Number(summary.pricing.costPerServing))}
-      </span>
-    </Link>
-  );
-}
-
 export function UnpricedIngredientsPanel({
   ingredients,
   storeLabel,
@@ -553,92 +461,75 @@ export function UnpricedIngredientsPanel({
   );
 }
 
-export function LatestRecipeCostPanel({
-  summary,
+export function YourRecipesAtStorePanel({
+  summaries,
+  storeLabel,
 }: {
-  summary: RecipePricingSummary;
+  summaries: RecipePricingSummary[];
+  storeLabel: string;
 }) {
-  const costLines = summary.pricing.lines
-    .filter((line) => line.cost !== null && Number(line.cost) > 0)
-    .map((line) => ({ ...line, numericCost: Number(line.cost) }));
-  const total = costLines.reduce((sum, line) => sum + line.numericCost, 0);
-  const colors = ['bg-primary', 'bg-accent', 'bg-ink', 'bg-muted'];
-
   return (
     <section
-      aria-labelledby="latest-recipe-cost-heading"
+      aria-labelledby="your-recipes-at-store-heading"
       className="receipt-paper receipt-offset-shadow relative border-x border-t border-border bg-surface p-5 sm:p-6"
     >
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs text-muted">Latest recipe</p>
-          <h2
-            id="latest-recipe-cost-heading"
-            className="mb-0 mt-1 font-serif text-xl font-medium tracking-[-0.02em] text-text"
-          >
-            {summary.recipe.name}
-          </h2>
-        </div>
-        <Link
-          to={`/recipes/${summary.recipe.recipeId}`}
-          className="text-xs font-semibold text-primary underline underline-offset-4"
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2
+          id="your-recipes-at-store-heading"
+          className="mb-0 mt-0 font-serif text-xl font-medium tracking-[-0.02em] text-text"
         >
-          Open
+          Your recipes at {storeLabel}
+        </h2>
+        <Link
+          to="/recipes"
+          className="shrink-0 text-xs font-semibold text-primary underline underline-offset-4"
+        >
+          All recipes
         </Link>
       </div>
 
-      {total > 0 ? (
-        <>
-          <div
-            role="img"
-            aria-label={`Cost breakdown for ${summary.recipe.name}: ${costLines
-              .map(
-                (line) =>
-                  `${line.ingredientName} ${formatCurrency(line.numericCost)}`,
-              )
-              .join(', ')}`}
-            className="flex h-3 overflow-hidden rounded-full bg-border"
-          >
-            {costLines.map((line, index) => (
-              <span
-                key={line.recipeIngredientId}
-                className={colors[index % colors.length]}
-                style={{ width: `${(line.numericCost / total) * 100}%` }}
-              />
-            ))}
-          </div>
-          <ul className="mt-3 space-y-1">
-            {costLines.map((line, index) => (
-              <li
-                key={line.recipeIngredientId}
-                className="receipt-row flex items-baseline gap-2 text-xs"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${colors[index % colors.length]}`}
-                />
-                <span className="min-w-0 truncate text-text">
-                  {line.ingredientName}
-                </span>
-                <span aria-hidden="true" className="receipt-leader" />
-                <span className="shrink-0 font-mono tabular-nums text-text">
-                  {formatCurrency(line.numericCost)}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="receipt-row mt-3 flex items-baseline gap-2 border-t border-dashed border-border pt-3 text-xs font-semibold">
-            <span>Cost per serving</span>
-            <span aria-hidden="true" className="receipt-leader" />
-            <span className="shrink-0 font-mono tabular-nums text-primary">
-              {formatCurrency(Number(summary.pricing.costPerServing))}
-            </span>
-          </div>
-        </>
-      ) : (
+      {summaries.length === 0 ? (
         <p className="text-sm text-muted">
-          Add ingredients to see what contributes to this recipe cost.
+          Add a recipe to see its cost per serving here.
         </p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {summaries.map(({ recipe, pricing }) => {
+            const cost = pricing.isComplete
+              ? pricing.costPerServing
+              : (Number(pricing.knownSubtotal) / pricing.servings).toFixed(2);
+            const amount = cost === null ? null : Number(cost);
+            return (
+              <li key={recipe.recipeId}>
+                <Link
+                  to={`/recipes/${recipe.recipeId}`}
+                  className="receipt-row flex min-h-12 items-center gap-2 rounded px-1 py-2 text-sm text-text transition-transform motion-safe:transition-transform motion-safe:hover:translate-x-1 hover:bg-background"
+                >
+                  <span className="min-w-0 flex-1 truncate">{recipe.name}</span>
+                  <span aria-hidden="true" className="receipt-leader" />
+                  <span className="shrink-0 text-right">
+                    {amount !== null && Number.isFinite(amount) ? (
+                      <span className="font-mono font-semibold tabular-nums">
+                        {pricing.isComplete ? '' : 'At least '}
+                        {formatCurrency(amount)}
+                        <span className="ml-1 text-xs font-normal text-muted">
+                          / serving
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted">No cost yet</span>
+                    )}
+                    {!pricing.isComplete && (
+                      <span className="block text-xs text-muted">
+                        {pricing.missingLineCount} missing
+                      </span>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );

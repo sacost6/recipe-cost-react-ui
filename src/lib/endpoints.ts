@@ -34,6 +34,8 @@ export const endpoints = {
     detail: (recipeId: string) => `${RECIPES}/${encodeURIComponent(recipeId)}`,
     pricing: (recipeId: string, storeLocationId: string) =>
       `${RECIPES}/${encodeURIComponent(recipeId)}/pricing?${new URLSearchParams({ storeLocationId })}`,
+    pricingForAll: (storeLocationId: string) =>
+      `${RECIPES}/pricing?${new URLSearchParams({ storeLocationId })}`,
     ingredients: (recipeId: string) =>
       `${RECIPES}/${encodeURIComponent(recipeId)}/ingredients`,
     ingredient: (recipeId: string, recipeIngredientId: string) =>

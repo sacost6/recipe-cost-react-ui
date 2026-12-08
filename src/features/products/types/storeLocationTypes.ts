@@ -24,7 +24,15 @@ export interface CreateStoreLocationInput {
 }
 
 export interface UpdateStoreLocationInput {
-  krogerLocationId: string | null;
+  retailerId?: string;
+  storeNumber?: string | null;
+  streetName?: string;
+  addressLine2?: string | null;
+  city?: string;
+  stateCode?: string | null;
+  postalCode?: string | null;
+  countryCode?: string;
+  krogerLocationId?: string | null;
 }
 
 export interface KrogerLocation {
