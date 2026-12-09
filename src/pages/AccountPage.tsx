@@ -4,7 +4,13 @@ import Button from '../components/Button';
 import { useAuth } from '../features/users/AuthContext';
 
 export default function AccountPage() {
-  const { user, changePassword } = useAuth();
+  const { user, changePassword, updateProfile } = useAuth();
+  const [firstName, setFirstName] = useState(user?.firstName ?? '');
+  const [lastName, setLastName] = useState(user?.lastName ?? '');
+  const [username, setUsername] = useState(user?.username ?? '');
+  const [isProfileSubmitting, setIsProfileSubmitting] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
   const [isPasswordFormOpen, setIsPasswordFormOpen] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -12,6 +18,43 @@ export default function AccountPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Reset the profile form whenever the signed-in user changes (initial load,
+  // or after a save returns the server-normalized values).
+  const [syncedUser, setSyncedUser] = useState(user);
+  if (user !== syncedUser) {
+    setSyncedUser(user);
+    setFirstName(user?.firstName ?? '');
+    setLastName(user?.lastName ?? '');
+    setUsername(user?.username ?? '');
+  }
+
+  const handleProfileUpdate = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (isProfileSubmitting) return;
+
+    setProfileError(null);
+    setProfileSuccess(null);
+    setIsProfileSubmitting(true);
+
+    try {
+      await updateProfile({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        username: username.trim(),
+      });
+      setProfileSuccess('Your account details have been updated.');
+    } catch (error) {
+      setProfileError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to update your account details.',
+      );
+    } finally {
+      setIsProfileSubmitting(false);
+    }
+  };
 
   const resetPasswordForm = () => {
     setOldPassword('');
@@ -21,9 +64,7 @@ export default function AccountPage() {
     setSuccessMessage(null);
   };
 
-  const handlePasswordChange = async (
-    event: SubmitEvent<HTMLFormElement>,
-  ) => {
+  const handlePasswordChange = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (isSubmitting) return;
@@ -72,8 +113,106 @@ export default function AccountPage() {
           id="account-details-heading"
           className="mb-0 mt-0 font-serif text-2xl font-medium text-text"
         >
-          Sign-in details
+          Account details
         </h2>
+
+        <form onSubmit={handleProfileUpdate} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="account-first-name"
+                className="mb-1 block text-sm font-semibold text-text"
+              >
+                First name
+              </label>
+              <input
+                id="account-first-name"
+                name="firstName"
+                type="text"
+                autoComplete="given-name"
+                required
+                maxLength={100}
+                value={firstName}
+                onChange={(event) => {
+                  setFirstName(event.target.value);
+                  setProfileError(null);
+                  setProfileSuccess(null);
+                }}
+                disabled={isProfileSubmitting}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-text"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="account-last-name"
+                className="mb-1 block text-sm font-semibold text-text"
+              >
+                Last name <span className="font-normal text-muted">(optional)</span>
+              </label>
+              <input
+                id="account-last-name"
+                name="lastName"
+                type="text"
+                autoComplete="family-name"
+                maxLength={100}
+                value={lastName}
+                onChange={(event) => {
+                  setLastName(event.target.value);
+                  setProfileError(null);
+                  setProfileSuccess(null);
+                }}
+                disabled={isProfileSubmitting}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-text"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="account-username"
+                className="mb-1 block text-sm font-semibold text-text"
+              >
+                Username
+              </label>
+              <input
+                id="account-username"
+                name="username"
+                type="text"
+                autoComplete="username"
+                required
+                minLength={3}
+                maxLength={30}
+                pattern="[A-Za-z0-9_]+"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value.toLowerCase());
+                  setProfileError(null);
+                  setProfileSuccess(null);
+                }}
+                disabled={isProfileSubmitting}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-text"
+              />
+              <p className="mt-2! text-xs text-muted">
+                Use 3–30 letters, numbers, or underscores.
+              </p>
+            </div>
+          </div>
+
+          {profileError && (
+            <p role="alert" className="text-sm text-red-700">
+              {profileError}
+            </p>
+          )}
+          {profileSuccess && (
+            <p role="status" className="text-sm text-olive">
+              {profileSuccess}
+            </p>
+          )}
+
+          <Button type="submit" disabled={isProfileSubmitting}>
+            {isProfileSubmitting ? 'Saving details...' : 'Save details'}
+          </Button>
+        </form>
 
         <div className="space-y-2">
           <label
@@ -163,8 +302,8 @@ export default function AccountPage() {
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={8}
-                maxLength={128}
+                minLength={12}
+                maxLength={64}
                 value={newPassword}
                 onChange={(event) => {
                   setNewPassword(event.target.value);
@@ -174,6 +313,10 @@ export default function AccountPage() {
                 disabled={isSubmitting}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-text"
               />
+              <p className="mt-2! text-xs text-muted">
+                Use 12–64 characters; 16 or more is recommended. Spaces and
+                symbols are allowed.
+              </p>
             </div>
 
             <div>
@@ -189,7 +332,7 @@ export default function AccountPage() {
                 type="password"
                 autoComplete="new-password"
                 required
-                maxLength={128}
+                maxLength={64}
                 value={confirmPassword}
                 onChange={(event) => {
                   setConfirmPassword(event.target.value);

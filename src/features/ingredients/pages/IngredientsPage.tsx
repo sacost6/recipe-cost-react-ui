@@ -9,11 +9,13 @@ import IngredientForm from '../components/IngredientForm';
 import CategoryFilterChips from '../components/CategoryFilterChips';
 import { buildCategoryFilterOptions } from '../utils/categoryFilter';
 import { useProductContext } from '../../products/ProductContext';
+import { createProductPrice } from '../../products/api/product_price_api';
 import { useIngredientPriceOverview } from '../hooks/useIngredientPriceOverview';
 import type { IngredientDetailsLocationState } from './IngredientDetailsPage';
 import type {
   IngredientCategory,
   CreateIngredientInput,
+  FirstPriceInput,
   Ingredient,
 } from '../types';
 
@@ -27,7 +29,14 @@ export default function IngredientsPage() {
     refreshIngredients,
     updateIngredient,
   } = useIngredientContext();
-  const { products, units } = useProductContext();
+  const {
+    products,
+    units,
+    isLoading: isLoadingProducts,
+    error: productsError,
+    addProduct,
+    deleteProduct,
+  } = useProductContext();
 
   const [categories, setCategories] = useState<IngredientCategory[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
@@ -97,18 +106,76 @@ export default function IngredientsPage() {
     units,
   );
 
-  async function handleSubmit(input: CreateIngredientInput): Promise<void> {
-    const saved = editingIngredient
-      ? await updateIngredient(editingIngredient.ingredientId, {
-          ...input,
-          version: editingIngredient.version,
-        })
-      : await addIngredient(input);
+  /**
+   * Creates the ingredient, its first product and that product's first price.
+   * If a later step fails, earlier records are removed so the ingredient is
+   * never left without a price.
+   */
+  async function createWithFirstPrice(
+    input: CreateIngredientInput,
+    firstPrice: FirstPriceInput,
+  ): Promise<{ ingredient: Ingredient; productId: string }> {
+    const ingredient = await addIngredient(input);
+    let productId: string | null = null;
 
-    const isNew = editingIngredient === null;
+    try {
+      const product = await addProduct({
+        ingredientId: ingredient.ingredientId,
+        productName: firstPrice.productName,
+        brand: null,
+        packageQuantity: firstPrice.packageQuantity,
+        packageUnitId: firstPrice.packageUnitId,
+        upc: null,
+      });
+      productId = product.productId;
+
+      await createProductPrice({
+        productId: product.productId,
+        retailerId: firstPrice.retailerId,
+        storeLocationId: firstPrice.storeLocationId,
+        price: firstPrice.price,
+        currencyCode: 'USD',
+        source: 'manual',
+        recordedAt: firstPrice.recordedAt,
+      });
+
+      return { ingredient, productId: product.productId };
+    } catch (error) {
+      try {
+        if (productId) await deleteProduct(productId);
+        await deleteIngredient(ingredient.ingredientId);
+      } catch {
+        // Keep the original error; the user can clean up from the list.
+      }
+      throw error;
+    }
+  }
+
+  async function handleSubmit(
+    input: CreateIngredientInput,
+    firstPrice?: FirstPriceInput,
+  ): Promise<void> {
+    if (editingIngredient) {
+      const saved = await updateIngredient(editingIngredient.ingredientId, {
+        ...input,
+        version: editingIngredient.version,
+      });
+      closeIngredientForm();
+      void navigate(`/ingredients/${saved.ingredientId}`);
+      return;
+    }
+
+    if (!firstPrice) {
+      throw new Error('Price is required in order to calculate recipe costs!');
+    }
+
+    const { ingredient, productId } = await createWithFirstPrice(
+      input,
+      firstPrice,
+    );
     closeIngredientForm();
-    const state: IngredientDetailsLocationState = { openAddProduct: isNew };
-    void navigate(`/ingredients/${saved.ingredientId}`, { state });
+    const state: IngredientDetailsLocationState = { openProductId: productId };
+    void navigate(`/ingredients/${ingredient.ingredientId}`, { state });
   }
 
   async function handleDelete(ingredientId: string): Promise<void> {
@@ -210,6 +277,8 @@ export default function IngredientsPage() {
             onSubmit={handleSubmit}
             categories={categories}
             categoriesReady={categoriesReady}
+            units={units}
+            unitsReady={!isLoadingProducts && productsError === null}
             submitLabel={editingIngredient ? 'Save changes' : 'Add ingredient'}
             onCancel={closeIngredientForm}
           />

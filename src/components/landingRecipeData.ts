@@ -5,7 +5,8 @@ export const landingRecipeData = {
   recipeLines: {
     chickpeas: 1.35,
     oliveOil: 1.68,
-    tomatoesAndHerbs: 1.52,
+    tomatoes: 1.2,
+    herbs: 0.32,
   },
   packagePrices: {
     oliveOil: 8.4,
@@ -21,9 +22,8 @@ export function getNextPastaPrice(currentPrice: number): number {
 }
 
 export function getRecipeTotal(pastaPrice: number): number {
-  const { chickpeas, oliveOil, tomatoesAndHerbs } =
-    landingRecipeData.recipeLines;
-  return pastaPrice + chickpeas + oliveOil + tomatoesAndHerbs;
+  const { chickpeas, oliveOil, tomatoes, herbs } = landingRecipeData.recipeLines;
+  return pastaPrice + chickpeas + oliveOil + tomatoes + herbs;
 }
 
 export function getRecipeCostPerServing(pastaPrice: number): number {

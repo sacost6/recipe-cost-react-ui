@@ -7,6 +7,7 @@ import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
 interface ProductPriceRowProps {
   price: ProductPrice;
   store?: StoreLocation;
+  retailerName: string;
   product: Product;
   unit: Unit | undefined;
   densityGramsPerMl: number | null;
@@ -32,6 +33,7 @@ function formatMoney(price: ProductPrice): string {
 export default function ProductPriceRow({
   price,
   store,
+  retailerName,
   product,
   unit,
   densityGramsPerMl,
@@ -49,10 +51,12 @@ export default function ProductPriceRow({
     densityGramsPerMl,
   );
   const date = new Date(price.recordedAt);
-  const storeName = store?.retailer.name ?? 'Store unavailable';
-  const displayLocation = [store?.city, store?.stateCode]
-    .filter(Boolean)
-    .join(', ');
+  const storeName = retailerName;
+  const displayLocation = store
+    ? [store.city, store.stateCode].filter(Boolean).join(', ')
+    : price.storeLocationId
+      ? ''
+      : 'any location';
 
   return (
     <li

@@ -2,6 +2,11 @@ import { useId } from 'react';
 import type { ProductPrice } from '../types/productPriceTypes';
 import type { Product, Unit } from '../types/productTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
+import {
+  getPriceLocationKey,
+  getPriceRetailerName,
+  getPriceStore,
+} from '../utils/priceLocation';
 import ProductPriceRow from './ProductPriceRow';
 
 interface ProductPriceListProps {
@@ -29,10 +34,12 @@ export default function ProductPriceList({
   const storesById = new Map(
     stores.map((store) => [store.storeLocationId, store]),
   );
-  const sparklineStoreId = sortedPrices[0]?.storeLocationId;
-  const sparklinePrices = sparklineStoreId
+  const sparklineKey = sortedPrices[0]
+    ? getPriceLocationKey(sortedPrices[0])
+    : undefined;
+  const sparklinePrices = sparklineKey
     ? sortedPrices
-        .filter((price) => price.storeLocationId === sparklineStoreId)
+        .filter((price) => getPriceLocationKey(price) === sparklineKey)
         .slice(0, 10)
         .reverse()
     : [];
@@ -88,14 +95,15 @@ export default function ProductPriceList({
               .slice(index + 1)
               .find(
                 (candidate) =>
-                  candidate.storeLocationId === price.storeLocationId,
+                  getPriceLocationKey(candidate) === getPriceLocationKey(price),
               );
 
             return (
               <ProductPriceRow
                 key={price.priceId}
                 price={price}
-                store={storesById.get(price.storeLocationId)}
+                store={getPriceStore(price, storesById)}
+                retailerName={getPriceRetailerName(price, storesById)}
                 product={product}
                 unit={unit}
                 densityGramsPerMl={densityGramsPerMl}

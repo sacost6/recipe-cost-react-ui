@@ -14,6 +14,17 @@ export interface CreateIngredientInput {
   description?: string | null;
 }
 
+/** The product and price recorded alongside a new ingredient. */
+export interface FirstPriceInput {
+  productName: string;
+  packageQuantity: string;
+  packageUnitId: number;
+  retailerId: string;
+  storeLocationId: string | null;
+  price: string;
+  recordedAt: string;
+}
+
 export interface IngredientCategory {
   categoryId: number;
   name: string;

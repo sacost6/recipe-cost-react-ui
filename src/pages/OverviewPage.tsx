@@ -11,6 +11,12 @@ import { getRecipesPricing } from '../features/recipes/api';
 import { listStoreLocations } from '../features/products/api/store_locations_api';
 import type { StoreLocation } from '../features/products/types/storeLocationTypes';
 import {
+  getPriceLocationKey,
+  getPriceRetailerName,
+  getPriceStore,
+  priceAppliesToStore,
+} from '../features/products/utils/priceLocation';
+import {
   LatestPricesPanel,
   YourRecipesAtStorePanel,
   RecipesPanel,
@@ -96,13 +102,14 @@ function getLatestPriceRows(
   const storeById = new Map(
     stores.map((store) => [store.storeLocationId, store]),
   );
-  const selectedPrices = selectedStoreId
-    ? prices.filter((price) => price.storeLocationId === selectedStoreId)
+  const selectedStore = storeById.get(selectedStoreId);
+  const selectedPrices = selectedStore
+    ? prices.filter((price) => priceAppliesToStore(price, selectedStore))
     : prices;
   const byProductAndStore = new Map<string, ProductPrice[]>();
 
   for (const price of selectedPrices) {
-    const key = `${price.productId}:${price.storeLocationId}`;
+    const key = `${price.productId}:${getPriceLocationKey(price)}`;
     const history = byProductAndStore.get(key) ?? [];
     history.push(price);
     byProductAndStore.set(key, history);
@@ -117,7 +124,7 @@ function getLatestPriceRows(
       const latest = sorted[0];
       const previous = sorted[1];
       const product = productById.get(latest.productId);
-      const store = storeById.get(latest.storeLocationId);
+      const store = getPriceStore(latest, storeById);
       const currentAmount = Number(latest.price);
       const previousAmount = previous ? Number(previous.price) : null;
       let trend: LatestPriceRow['trend'] = 'new';
@@ -135,7 +142,7 @@ function getLatestPriceRows(
               )}`;
       }
 
-      const storeName = store?.retailer.name ?? 'Store';
+      const storeName = getPriceRetailerName(latest, storeById);
       const location = store
         ? [store.city, store.stateCode].filter(Boolean).join(', ')
         : '';
@@ -223,10 +230,12 @@ export default function OverviewPage() {
           setSelectedStoreId((current) =>
             locations.some((location) => location.storeLocationId === current)
               ? current
-              : locations.find(
-                    (location) =>
-                      location.storeLocationId === user?.defaultStoreLocationId,
-                  )?.storeLocationId ?? locations[0]?.storeLocationId ?? '',
+              : (locations.find(
+                  (location) =>
+                    location.storeLocationId === user?.defaultStoreLocationId,
+                )?.storeLocationId ??
+                locations[0]?.storeLocationId ??
+                ''),
           );
           setStoreError(null);
         }
@@ -330,7 +339,8 @@ export default function OverviewPage() {
   const pricedProductIds = new Set(
     (productPrices ?? [])
       .filter(
-        (price) => price.storeLocationId === selectedStore?.storeLocationId,
+        (price) =>
+          selectedStore != null && priceAppliesToStore(price, selectedStore),
       )
       .map((price) => price.productId),
   );
@@ -354,8 +364,7 @@ export default function OverviewPage() {
   const allIngredientsPriced =
     ingredients.length > 0 && pricedIngredientCount === ingredients.length;
   const priceTargetIngredientId =
-    unpricedIngredients[0]?.ingredientId ??
-    ingredients[0]?.ingredientId;
+    unpricedIngredients[0]?.ingredientId ?? ingredients[0]?.ingredientId;
   const priceStepComplete = latestRecipe
     ? latestRecipePricing?.isComplete === true
     : allIngredientsPriced;
@@ -437,10 +446,12 @@ export default function OverviewPage() {
         (product) => product.productId === latestRecordedPrice.productId,
       )
     : null;
-  const latestPriceStore = latestRecordedPrice
-    ? storeLocations?.find(
-        (store) =>
-          store.storeLocationId === latestRecordedPrice.storeLocationId,
+  const latestPriceRetailerName = latestRecordedPrice
+    ? getPriceRetailerName(
+        latestRecordedPrice,
+        new Map(
+          (storeLocations ?? []).map((store) => [store.storeLocationId, store]),
+        ),
       )
     : null;
   const today = new Date();
@@ -449,7 +460,7 @@ export default function OverviewPage() {
     month: 'short',
     day: 'numeric',
   }).format(today);
-  const heading = `${getGreeting(today.getHours())}, ${getDisplayName(user?.email)}.`;
+  const heading = `${getGreeting(today.getHours())}, ${getDisplayName(user?.firstName)}.`;
 
   function retryStoreLocations() {
     setStoreError(null);
@@ -479,7 +490,7 @@ export default function OverviewPage() {
               ? `Last price: ${latestPriceProduct.productName} · ${formatCost(
                   latestRecordedPrice.price,
                   latestRecordedPrice.currencyCode,
-                )}${latestPriceStore ? ` at ${latestPriceStore.retailer.name}` : ''}`
+                )}${latestPriceRetailerName ? ` at ${latestPriceRetailerName}` : ''}`
               : 'No prices recorded yet'}
           </p>
         </div>

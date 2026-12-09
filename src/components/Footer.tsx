@@ -20,12 +20,6 @@ export default function Footer() {
             aria-label="Footer"
             className="flex flex-wrap justify-center justify-self-center gap-x-4 gap-y-2"
           >
-            <a href="#ingredients" className="transition hover:text-primary">
-              Ingredients
-            </a>
-            <a href="#recipes" className="transition hover:text-primary">
-              Recipes
-            </a>
             <a href="#privacy" className="transition hover:text-primary">
               Privacy
             </a>

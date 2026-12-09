@@ -82,6 +82,7 @@ export default function StoresPage() {
   const pricesByStore = useMemo(() => {
     const counts = new Map<string, number>();
     for (const price of prices) {
+      if (!price.storeLocationId) continue;
       counts.set(
         price.storeLocationId,
         (counts.get(price.storeLocationId) ?? 0) + 1,

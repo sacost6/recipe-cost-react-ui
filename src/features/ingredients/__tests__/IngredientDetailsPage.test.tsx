@@ -143,6 +143,7 @@ const savedProduct: Product = {
 const krogerPrice: ProductPrice = {
   priceId: 'pr1',
   productId: 'p1',
+  retailerId: 'r1',
   storeLocationId: 's1',
   price: '3.29',
   source: 'kroger',

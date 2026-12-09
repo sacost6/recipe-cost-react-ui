@@ -9,6 +9,10 @@ import {
   getPackageUnitPrice,
 } from '../../products/utils/unitPricing';
 import { formatProductLabel } from '../../products/utils/productLabel';
+import {
+  getPriceLocationKey,
+  getPriceRetailerName,
+} from '../../products/utils/priceLocation';
 import type { Ingredient } from '../types';
 
 export interface IngredientPriceBest {
@@ -114,7 +118,7 @@ export function useIngredientPriceOverview(
   const latestPriceByProduct = new Map<string, ProductLatestPrice>();
 
   for (const price of prices) {
-    const key = `${price.productId}:${price.storeLocationId}`;
+    const key = `${price.productId}:${getPriceLocationKey(price)}`;
     const history = latestByProductStore.get(key) ?? [];
     history.push(price);
     latestByProductStore.set(key, history);
@@ -145,16 +149,14 @@ export function useIngredientPriceOverview(
       latestPriceByProduct.set(product.productId, {
         packagePrice: formatPackagePrice(latestPrice),
         unitPriceDisplay: unitPrice ? formatUnitPrice(unitPrice) : null,
-        storeName:
-          storesById.get(latestPrice.storeLocationId)?.retailer.name ?? 'Store',
+        storeName: getPriceRetailerName(latestPrice, storesById),
         recordedAt: latestPrice.recordedAt,
       });
     }
 
     if (!unitPrice) continue;
 
-    const store = storesById.get(latestPrice.storeLocationId);
-    const storeName = store?.retailer.name ?? 'Store';
+    const storeName = getPriceRetailerName(latestPrice, storesById);
     const candidate: IngredientPriceBest = {
       display: `${formatUnitPrice(unitPrice)} · ${storeName}`,
       amount: unitPrice.amount,

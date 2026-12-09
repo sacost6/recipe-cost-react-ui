@@ -1,11 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  formatMoney,
-  getNextPastaPrice,
-  getRecipeCostPerServing,
-  getRecipeTotal,
-  landingRecipeData,
-} from './landingRecipeData';
+import { formatMoney } from './landingRecipeData';
+
+const cookieRecipe = {
+  title: '3-Ingredient Peanut Butter Oatmeal Cookies',
+  instructions:
+    'Stir 1/2 cup peanut butter, 1/4 cup maple syrup, and 1/2 cup quick-cooking oats together. Scoop onto a lined baking sheet, flatten slightly, and bake at 350°F for 9–10 minutes.',
+  ingredients: {
+    peanutButter: {
+      label: 'Peanut butter · 1/2 cup',
+      packageLabel: 'Peanut butter · 16 oz',
+      recipeAmount: '1/2 cup',
+      price: 0.65,
+      alternatePrice: 0.85,
+      packagePrice: 2.6,
+    },
+    mapleSyrup: {
+      label: 'Maple syrup · 1/4 cup',
+      packageLabel: 'Maple syrup · 12 fl oz',
+      recipeAmount: '1/4 cup',
+      price: 0.75,
+      alternatePrice: 0.95,
+      packagePrice: 4.5,
+    },
+    oats: {
+      label: 'Quick-cooking oats · 1/2 cup',
+      packageLabel: 'Quick-cooking oats · 18 oz',
+      recipeAmount: '1/2 cup',
+      price: 0.18,
+      packagePrice: 2.16,
+    },
+  },
+} as const;
 
 const steps = [
   {
@@ -16,28 +41,52 @@ const steps = [
   {
     eyebrow: 'Step 02 · Add store prices',
     title: 'Connect those amounts to what you buy.',
-    body: 'Choose a store and use its saved product prices to work out each recipe line.',
+    body: 'Choose a store to see the package sizes and prices used to calculate each recipe line.',
   },
   {
     eyebrow: 'Step 03 · See the total',
-    title: 'Finish with the cost per serving.',
-    body: 'The receipt adds up the priced ingredients and divides the total by servings.',
+    title: 'See the recipe total.',
+    body: 'The receipt shows the cost of the amounts used and adds them up for the batch.',
   },
 ] as const;
 
-interface LandingReceiptStoryProps {
-  pastaPrice: number;
-  onPastaPriceToggle: () => void;
-}
-
-export default function LandingReceiptStory({
-  pastaPrice,
-  onPastaPriceToggle,
-}: LandingReceiptStoryProps) {
+export default function LandingReceiptStory() {
   const [activeStep, setActiveStep] = useState(0);
+  const [peanutButterPrice, setPeanutButterPrice] = useState(
+    cookieRecipe.ingredients.peanutButter.price,
+  );
+  const [mapleSyrupPrice, setMapleSyrupPrice] = useState(
+    cookieRecipe.ingredients.mapleSyrup.price,
+  );
   const stepRefs = useRef<Array<HTMLElement | null>>([]);
-  const recipeTotal = getRecipeTotal(pastaPrice);
-  const costPerServing = getRecipeCostPerServing(pastaPrice);
+  const recipeTotal =
+    peanutButterPrice +
+    mapleSyrupPrice +
+    cookieRecipe.ingredients.oats.price;
+  const nextPeanutButterPrice =
+    peanutButterPrice === cookieRecipe.ingredients.peanutButter.price
+      ? cookieRecipe.ingredients.peanutButter.alternatePrice
+      : cookieRecipe.ingredients.peanutButter.price;
+  const nextMapleSyrupPrice =
+    mapleSyrupPrice === cookieRecipe.ingredients.mapleSyrup.price
+      ? cookieRecipe.ingredients.mapleSyrup.alternatePrice
+      : cookieRecipe.ingredients.mapleSyrup.price;
+
+  function togglePeanutButterPrice() {
+    setPeanutButterPrice((currentPrice) =>
+      currentPrice === cookieRecipe.ingredients.peanutButter.price
+        ? cookieRecipe.ingredients.peanutButter.alternatePrice
+        : cookieRecipe.ingredients.peanutButter.price,
+    );
+  }
+
+  function toggleMapleSyrupPrice() {
+    setMapleSyrupPrice((currentPrice) =>
+      currentPrice === cookieRecipe.ingredients.mapleSyrup.price
+        ? cookieRecipe.ingredients.mapleSyrup.alternatePrice
+        : cookieRecipe.ingredients.mapleSyrup.price,
+    );
+  }
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -73,8 +122,6 @@ export default function LandingReceiptStory({
     return () => observer.disconnect();
   }, []);
 
-  const nextPastaPrice = getNextPastaPrice(pastaPrice);
-
   return (
     <section
       id="how-it-works"
@@ -102,14 +149,11 @@ export default function LandingReceiptStory({
           <div className="receipt-paper relative mx-auto max-w-lg border-x border-t border-border bg-surface px-5 pb-8 pt-5 shadow-lg sm:px-7 sm:pt-7">
             <div className="flex items-start justify-between gap-4 border-b border-dashed border-border pb-4">
               <div>
-                <p className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-                  Example · Kroger
-                </p>
                 <h3 className="mb-0 mt-0 font-serif text-xl font-semibold text-text sm:text-2xl">
-                  Garden tomato pasta
+                  {cookieRecipe.title}
                 </h3>
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-                  {landingRecipeData.servings} servings
+                <p className="mt-3 text-xs leading-5 text-muted">
+                  {cookieRecipe.instructions}
                 </p>
               </div>
               <span className="pt-1 font-mono text-[10px] text-muted">
@@ -125,49 +169,76 @@ export default function LandingReceiptStory({
 
             <div className="space-y-2.5 py-4">
               <ReceiptLine
-                label="Pasta · 16 oz"
-                price={activeStep >= 1 ? pastaPrice : null}
+                label={
+                  activeStep >= 1
+                    ? cookieRecipe.ingredients.peanutButter.packageLabel
+                    : cookieRecipe.ingredients.peanutButter.label
+                }
+                detail={
+                  activeStep >= 2
+                    ? `Recipe uses ${cookieRecipe.ingredients.peanutButter.recipeAmount}`
+                    : undefined
+                }
+                price={
+                  activeStep === 0
+                    ? null
+                    : activeStep === 1
+                      ? cookieRecipe.ingredients.peanutButter.packagePrice
+                      : peanutButterPrice
+                }
                 onPriceClick={
-                  activeStep >= 1 ? onPastaPriceToggle : undefined
+                  activeStep >= 2 ? togglePeanutButterPrice : undefined
                 }
-                nextPrice={nextPastaPrice}
+                nextPrice={nextPeanutButterPrice}
+                initialPrice={cookieRecipe.ingredients.peanutButter.price}
               />
               <ReceiptLine
-                label="Chickpeas · 15 oz"
-                price={
+                label={
                   activeStep >= 1
-                    ? landingRecipeData.recipeLines.chickpeas
-                    : null
+                    ? cookieRecipe.ingredients.mapleSyrup.packageLabel
+                    : cookieRecipe.ingredients.mapleSyrup.label
                 }
+                detail={
+                  activeStep >= 2
+                    ? `Recipe uses ${cookieRecipe.ingredients.mapleSyrup.recipeAmount}`
+                    : undefined
+                }
+                price={
+                  activeStep === 0
+                    ? null
+                    : activeStep === 1
+                      ? cookieRecipe.ingredients.mapleSyrup.packagePrice
+                      : mapleSyrupPrice
+                }
+                onPriceClick={
+                  activeStep >= 2 ? toggleMapleSyrupPrice : undefined
+                }
+                nextPrice={nextMapleSyrupPrice}
+                initialPrice={cookieRecipe.ingredients.mapleSyrup.price}
               />
               <ReceiptLine
-                label="Olive oil · 100 mL"
-                price={
+                label={
                   activeStep >= 1
-                    ? landingRecipeData.recipeLines.oliveOil
-                    : null
+                    ? cookieRecipe.ingredients.oats.packageLabel
+                    : cookieRecipe.ingredients.oats.label
                 }
-              />
-              <ReceiptLine
-                label="Tomatoes & herbs"
+                detail={
+                  activeStep >= 2
+                    ? `Recipe uses ${cookieRecipe.ingredients.oats.recipeAmount}`
+                    : undefined
+                }
                 price={
-                  activeStep >= 1
-                    ? landingRecipeData.recipeLines.tomatoesAndHerbs
-                    : null
+                  activeStep === 0
+                    ? null
+                    : activeStep === 1
+                      ? cookieRecipe.ingredients.oats.packagePrice
+                      : cookieRecipe.ingredients.oats.price
                 }
               />
             </div>
 
             {activeStep >= 2 ? (
-              <div className="flex items-center justify-between gap-3 border-t border-dashed border-border pt-4">
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-                    Cost per serving
-                  </p>
-                  <p className="cost-number mt-1 text-3xl font-semibold leading-none text-primary">
-                    {formatMoney(costPerServing)}
-                  </p>
-                </div>
+              <div className="flex items-center justify-end gap-3 border-t border-dashed border-border pt-4">
                 <div
                   key={recipeTotal.toFixed(2)}
                   role="group"
@@ -190,13 +261,12 @@ export default function LandingReceiptStory({
                   : 'Recipe total appears next'}
               </p>
             )}
+            {activeStep >= 2 && (
+              <p className="mt-4 text-center text-xs font-semibold text-red-700">
+                Tap a price to see how it changes
+              </p>
+            )}
           </div>
-          {activeStep >= 1 && (
-            <p className="tap-hint mt-4 text-center text-xs font-medium text-primary">
-              Tap a price to see how the total changes{' '}
-              <span aria-hidden="true">↗</span>
-            </p>
-          )}
         </aside>
 
         <div className="order-2 space-y-8 lg:order-1 lg:space-y-0">
@@ -232,24 +302,33 @@ export default function LandingReceiptStory({
 
 function ReceiptLine({
   label,
+  detail,
   price,
   onPriceClick,
   nextPrice,
+  initialPrice,
 }: {
   label: string;
+  detail?: string;
   price: number | null;
   onPriceClick?: () => void;
   nextPrice?: number;
+  initialPrice?: number;
 }) {
   return (
     <div className="receipt-row flex items-baseline gap-2 text-xs sm:text-sm">
-      <span className="shrink-0 text-text">{label}</span>
+      <span className="flex shrink-0 flex-col text-text">
+        <span>{label}</span>
+        {detail && (
+          <span className="text-[10px] leading-4 text-muted">{detail}</span>
+        )}
+      </span>
       <span aria-hidden="true" className="receipt-leader" />
       {onPriceClick && price !== null ? (
         <button
           type="button"
-          aria-label={`Pasta example price ${formatMoney(price)}. Change to ${formatMoney(nextPrice ?? price)}.`}
-          aria-pressed={price !== landingRecipeData.pastaPrice}
+          aria-label={`${label} price ${formatMoney(price)}. Change to ${formatMoney(nextPrice ?? price)}.`}
+          aria-pressed={initialPrice !== undefined && price !== initialPrice}
           onClick={onPriceClick}
           className="shrink-0 rounded-sm font-mono font-medium tabular-nums text-primary underline decoration-dotted decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         >

@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Button from '../../../components/Button';
-import Drawer from '../../../components/Drawer';
 import { useAuth } from '../../users/AuthContext';
 import { formatQuantity } from '../../ingredients/utils/formatters';
 import type { CreateProductPriceInput } from '../types/productPriceTypes';
@@ -9,9 +8,13 @@ import type { Product, Unit } from '../types/productTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
 import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
 import { inputClassName } from '../utils/classNames';
-import StoreLocationForm from './StoreLocationForm';
-
-const NEW_STORE = '__new_store__';
+import {
+  getLocalDateValue,
+  getRecordedAt,
+  PRICE_PATTERN,
+} from '../utils/priceDates';
+import RetailerStoreFields from './RetailerStoreFields';
+import type { RetailerStoreValue } from './RetailerStoreFields';
 
 interface ProductPriceFormProps {
   product: Product;
@@ -23,25 +26,6 @@ interface ProductPriceFormProps {
   onSubmit: (input: CreateProductPriceInput) => Promise<void>;
   onStoreCreated: (store: StoreLocation) => void;
   onCancel?: () => void;
-}
-
-function getLocalDateValue(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function getRecordedAt(dateValue: string): string {
-  const selectedDate = new Date(`${dateValue}T12:00:00`);
-  const now = new Date();
-  selectedDate.setHours(
-    now.getHours(),
-    now.getMinutes(),
-    now.getSeconds(),
-    now.getMilliseconds(),
-  );
-  return selectedDate.toISOString();
 }
 
 export default function ProductPriceForm({
@@ -57,7 +41,6 @@ export default function ProductPriceForm({
 }: ProductPriceFormProps) {
   const { user } = useAuth();
   const headingId = useId();
-  const storeSelectId = useId();
   const priceId = useId();
   const dateId = useId();
   const [price, setPrice] = useState('');
@@ -65,19 +48,21 @@ export default function ProductPriceForm({
   const [recordedDate, setRecordedDate] = useState(() =>
     getLocalDateValue(new Date()),
   );
-  const [selectedStoreLocationId, setSelectedStoreLocationId] = useState(
-    () =>
-      stores.find(
-        (store) =>
-          store.storeLocationId ===
-          (preferredStoreLocationId ?? user?.defaultStoreLocationId),
-      )?.storeLocationId ?? stores[0]?.storeLocationId ?? NEW_STORE,
-  );
-  const [showStoreForm, setShowStoreForm] = useState(() => stores.length === 0);
+  // Start from the preferred (or default) store and its retailer, if any.
+  const [location, setLocation] = useState<RetailerStoreValue>(() => {
+    const store = stores.find(
+      (candidate) =>
+        candidate.storeLocationId ===
+        (preferredStoreLocationId ?? user?.defaultStoreLocationId),
+    );
+    return {
+      retailerId: store?.retailerId ?? '',
+      storeLocationId: store?.storeLocationId ?? '',
+    };
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const isAddingStore = selectedStoreLocationId === NEW_STORE;
   const disabled = isSubmitting;
   const unitPrice = getPackageUnitPrice(
     price,
@@ -94,16 +79,13 @@ export default function ProductPriceForm({
     if (disabled) return;
     setFormError(null);
 
-    const selectedStore = stores.find(
-      (store) => store.storeLocationId === selectedStoreLocationId,
-    );
-    if (!selectedStore) {
-      setFormError('Choose a store before saving this price.');
+    if (!location.retailerId) {
+      setFormError('Choose a retailer before saving this price.');
       return;
     }
 
     const trimmedPrice = price.trim();
-    if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(trimmedPrice)) {
+    if (!PRICE_PATTERN.test(trimmedPrice)) {
       setFormError('Enter a price with up to two decimal places.');
       return;
     }
@@ -112,7 +94,8 @@ export default function ProductPriceForm({
     try {
       await onSubmit({
         productId: product.productId,
-        storeLocationId: selectedStore.storeLocationId,
+        retailerId: location.retailerId,
+        storeLocationId: location.storeLocationId || null,
         price: trimmedPrice,
         currencyCode,
         recordedAt: getRecordedAt(recordedDate),
@@ -128,7 +111,6 @@ export default function ProductPriceForm({
   }
 
   return (
-    <>
     <form
       onSubmit={(event) => void handleSubmit(event)}
       aria-labelledby={headingId}
@@ -139,36 +121,16 @@ export default function ProductPriceForm({
       </h3>
 
       <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-2">
-        <label className="block sm:col-span-2" htmlFor={storeSelectId}>
-          <span className="mb-1 block text-sm font-medium text-text">
-            Store
-          </span>
-          <select
-            id={storeSelectId}
-            required
-            value={selectedStoreLocationId}
-            onChange={(event) => {
-              const nextStoreId = event.target.value;
-              setSelectedStoreLocationId(nextStoreId);
-              setFormError(null);
-              if (nextStoreId === NEW_STORE) setShowStoreForm(true);
-            }}
-            className={`${inputClassName} ${isAddingStore ? 'text-muted' : ''}`}
-          >
-            {stores.length === 0 && (
-              <option value={NEW_STORE}>+ New store</option>
-            )}
-            {stores.map((store) => (
-              <option key={store.storeLocationId} value={store.storeLocationId}>
-                {store.retailer.name} · {store.city}
-                {store.stateCode ? `, ${store.stateCode}` : ''}
-              </option>
-            ))}
-            {stores.length > 0 && (
-              <option value={NEW_STORE}>+ New store</option>
-            )}
-          </select>
-        </label>
+        <RetailerStoreFields
+          value={location}
+          onChange={(next) => {
+            setLocation(next);
+            setFormError(null);
+          }}
+          stores={stores}
+          onStoreCreated={onStoreCreated}
+          disabled={disabled}
+        />
 
         <label className="block" htmlFor={priceId}>
           <span className="mb-1 block text-sm font-medium text-text">
@@ -247,51 +209,10 @@ export default function ProductPriceForm({
             Cancel
           </Button>
         )}
-        <Button type="submit" disabled={disabled || isAddingStore}>
+        <Button type="submit" disabled={disabled}>
           {isSubmitting ? 'Saving…' : 'Save price'}
         </Button>
       </div>
     </form>
-    {showStoreForm && (
-        <Drawer
-          title="Add store"
-          closeLabel="Close store form"
-          onClose={() => {
-            setShowStoreForm(false);
-            if (stores.length === 0) {
-              onCancel?.();
-              return;
-            }
-            setSelectedStoreLocationId(
-              stores.find(
-                (store) =>
-                  store.storeLocationId === user?.defaultStoreLocationId,
-              )?.storeLocationId ?? stores[0]?.storeLocationId ?? NEW_STORE,
-            );
-          }}
-        >
-          <StoreLocationForm
-            onCreated={(store) => {
-              onStoreCreated(store);
-              setSelectedStoreLocationId(store.storeLocationId);
-              setShowStoreForm(false);
-            }}
-            onCancel={() => {
-              setShowStoreForm(false);
-              if (stores.length === 0) {
-                onCancel?.();
-                return;
-              }
-              setSelectedStoreLocationId(
-                stores.find(
-                  (store) =>
-                    store.storeLocationId === user?.defaultStoreLocationId,
-                )?.storeLocationId ?? stores[0]?.storeLocationId ?? NEW_STORE,
-              );
-            }}
-          />
-        </Drawer>
-    )}
-    </>
   );
 }

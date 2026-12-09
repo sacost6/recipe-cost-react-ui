@@ -179,8 +179,8 @@ export default function IngredientDetailsPage() {
         </div>
       ) : (
         <>
-          <header className="border-b border-border pb-4">
-            <h1 className="mb-1 mt-0 font-serif text-4xl font-medium tracking-[-0.03em] text-text">
+          <header className="flex flex-col gap-2 border-b border-border pb-6">
+            <h1 className="m-0 font-serif text-4xl font-medium tracking-[-0.03em] text-text">
               {ingredient.name}
             </h1>
             <p className="font-mono text-xs tabular-nums text-muted sm:text-sm">
@@ -195,12 +195,12 @@ export default function IngredientDetailsPage() {
               {densityLoading ? 'checking' : density ? 'confirmed' : 'not set'}
             </p>
             {ingredient.description && (
-              <p className="mt-2 max-w-2xl text-sm text-muted">
+              <p className="max-w-2xl text-sm leading-relaxed text-muted">
                 {ingredient.description}
               </p>
             )}
             {bestPrice && (
-              <p className="mt-2 font-mono text-sm tabular-nums text-olive">
+              <p className="font-mono text-sm tabular-nums text-olive">
                 Best · {bestPrice.display}
               </p>
             )}
@@ -227,20 +227,11 @@ export default function IngredientDetailsPage() {
                 latestPriceLabelByProduct={latestPriceLabelByProduct}
                 onPricesChanged={priceOverview.refresh}
                 openCreateOnMount={initialActions.openAddProduct === true}
-                initialExpandProductId={initialActions.openProductId ?? undefined}
+                initialExpandProductId={
+                  initialActions.openProductId ?? undefined
+                }
                 openPriceForm={initialActions.openPriceForm === true}
                 initialStoreLocationId={initialActions.storeLocationId}
-              />
-              <IngredientDensityPane
-                key={`density-${ingredient.ingredientId}`}
-                ingredient={ingredient}
-                onDensityChange={(nextDensity) =>
-                  setDensitySnapshot({
-                    ingredientId: ingredient.ingredientId,
-                    density: nextDensity,
-                  })
-                }
-                openOnMount={initialActions.openDensity === true}
               />
             </div>
 

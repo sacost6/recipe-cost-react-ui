@@ -73,16 +73,19 @@ interface StoreLocationFormProps {
   onCreated: (location: StoreLocation) => void;
   onCancel: () => void;
   initialStore?: StoreLocation;
+  /** Preselects a retailer when adding a new store. */
+  initialRetailerId?: string;
 }
 
 export default function StoreLocationForm({
   onCreated,
   onCancel,
   initialStore,
+  initialRetailerId,
 }: StoreLocationFormProps) {
   const [retailers, setRetailers] = useState<Retailer[]>([]);
   const [selectedRetailerId, setSelectedRetailerId] = useState(
-    initialStore?.retailerId ?? '',
+    initialStore?.retailerId ?? initialRetailerId ?? '',
   );
   const [streetName, setStreetName] = useState(initialStore?.addressLine1 ?? '');
   const [addressLine2, setAddressLine2] = useState(initialStore?.addressLine2 ?? '');

@@ -4,6 +4,7 @@ import type {
   User,
   LoginInput,
   RegisterInput,
+  UpdateProfileInput,
 } from './types';
 
 const AUTH_PATH = '/api/auth';
@@ -41,6 +42,13 @@ export function updateDefaultStoreLocation(
   return apiRequest<User>(`${AUTH_PATH}/default-store`, {
     method: 'PATCH',
     body: JSON.stringify({ storeLocationId }),
+  });
+}
+
+export function updateUserProfile(input: UpdateProfileInput): Promise<User> {
+  return apiRequest<User>(`${AUTH_PATH}/profile`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
   });
 }
 

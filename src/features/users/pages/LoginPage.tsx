@@ -40,7 +40,10 @@ export default function LoginPage() {
     <main className="mx-auto w-full max-w-md p-6">
       <h1 className="mb-6 text-3xl font-semibold">Login</h1>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        className="receipt-paper relative space-y-4 border-x border-t border-border bg-surface p-6 shadow-sm sm:p-8"
+      >
         <div>
           <label htmlFor="email" className="block mb-1">
             Email
@@ -55,7 +58,7 @@ export default function LoginPage() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             disabled={isSubmitting}
-            className="w-full rounded-lg border border-input-border p-2"
+            className="w-full rounded-lg border border-input-border bg-background p-2"
           />
         </div>
 
@@ -73,7 +76,7 @@ export default function LoginPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             disabled={isSubmitting}
-            className="w-full rounded-lg border border-input-border p-2"
+            className="w-full rounded-lg border border-input-border bg-background p-2"
           />
         </div>
 
@@ -88,7 +91,7 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-4 text-center text-sm text-muted">
+      <div className="mt-8 text-center text-sm text-muted">
         No account?{' '}
         <Link
           to="/register"

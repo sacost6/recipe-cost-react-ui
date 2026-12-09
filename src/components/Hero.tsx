@@ -102,13 +102,6 @@ export default function Hero({ pastaPrice, onPastaPriceToggle }: HeroProps) {
             <Button to={user ? '/dashboard' : '/register'} variant="primary">
               {user ? 'Open your workspace' : 'Get started'}
             </Button>
-            <Button
-              href="#how-it-works"
-              variant="secondary"
-              className="border-primary/20 bg-surface"
-            >
-              Follow the receipt
-            </Button>
           </div>
         </div>
 
@@ -116,29 +109,17 @@ export default function Hero({ pastaPrice, onPastaPriceToggle }: HeroProps) {
           aria-label="Interactive Tuscan chickpea pasta cost example"
           className="receipt-paper relative mx-auto w-full max-w-md rotate-0 border-x border-t border-border bg-surface px-6 pb-8 pt-7 shadow-xl transition-transform duration-300 lg:translate-y-12 lg:rotate-[1.5deg] sm:px-8"
         >
-          <div className="flex items-start justify-between gap-4 border-b border-dashed border-border pb-5">
-            <div>
-              <p className="mb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-                Recipe cost · Example
-              </p>
-              <h2 className="mb-0 mt-0 font-serif text-2xl font-semibold leading-tight text-text sm:text-3xl">
-                Tuscan chickpea pasta
-              </h2>
-              <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
-                {landingRecipeData.servings} servings · tap a price to see the change
-              </p>
-            </div>
-            <span
-              aria-hidden="true"
-              className="shrink-0 pt-1 font-mono text-xs text-muted"
-            >
-              #001
-            </span>
+          <div className="border-b border-dashed border-border pb-5">
+            <p className="mb-2 font-mono text-[11px] tracking-[0.14em] text-muted">
+              Interactive Example
+            </p>
+            <h2 className="mb-0 mt-0 font-serif text-2xl font-semibold leading-tight text-text sm:text-3xl">
+              Tuscan Chickpea Pasta
+            </h2>
+            <p className="mt-2 font-mono text-[11px] tracking-[0.1em] text-muted">
+              {landingRecipeData.servings} Servings
+            </p>
           </div>
-
-          <p className="tap-hint mt-4 text-xs font-semibold text-primary">
-            Try the pasta price <span aria-hidden="true">↘</span>
-          </p>
 
           <div className="space-y-4 py-4">
             <div className="receipt-row flex items-baseline gap-2 text-sm">
@@ -168,17 +149,24 @@ export default function Hero({ pastaPrice, onPastaPriceToggle }: HeroProps) {
               </span>
             </div>
             <div className="receipt-row flex items-baseline gap-2 text-sm">
-              <span className="shrink-0 text-text">Olive oil · 100 mL</span>
+              <span className="shrink-0 text-text">Olive oil · 6 tbsp + 2 tsp</span>
               <span aria-hidden="true" className="receipt-leader" />
               <span className="shrink-0 font-mono tabular-nums text-text">
                 {formatMoney(landingRecipeData.recipeLines.oliveOil)}
               </span>
             </div>
             <div className="receipt-row flex items-baseline gap-2 text-sm">
-              <span className="shrink-0 text-text">Tomatoes &amp; herbs</span>
+              <span className="shrink-0 text-text">Tomatoes</span>
               <span aria-hidden="true" className="receipt-leader" />
               <span className="shrink-0 font-mono tabular-nums text-text">
-                {formatMoney(landingRecipeData.recipeLines.tomatoesAndHerbs)}
+                {formatMoney(landingRecipeData.recipeLines.tomatoes)}
+              </span>
+            </div>
+            <div className="receipt-row flex items-baseline gap-2 text-sm">
+              <span className="shrink-0 text-text">Herbs</span>
+              <span aria-hidden="true" className="receipt-leader" />
+              <span className="shrink-0 font-mono tabular-nums text-text">
+                {formatMoney(landingRecipeData.recipeLines.herbs)}
               </span>
             </div>
           </div>
@@ -213,6 +201,9 @@ export default function Hero({ pastaPrice, onPastaPriceToggle }: HeroProps) {
               {formatMoney(targetCostPerServing)}.
             </p>
           </div>
+          <p className="mt-4 text-center text-xs font-semibold text-red-700">
+            Tap the price to see how it changes
+          </p>
         </aside>
       </div>
     </section>

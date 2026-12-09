@@ -20,11 +20,7 @@ export default function Home() {
     <main className="flex-1">
       <Hero pastaPrice={pastaPrice} onPastaPriceToggle={togglePastaPrice} />
       <div className="relative z-10 mx-auto w-full max-w-7xl space-y-20 px-4 pb-16 pt-10 sm:px-6 lg:-mt-12 lg:px-8 lg:pt-24">
-        <LandingReceiptStory
-          pastaPrice={pastaPrice}
-          onPastaPriceToggle={togglePastaPrice}
-        />
-        <LandingBenefitsReceipt pastaPrice={pastaPrice} />
+        <LandingReceiptStory />
       </div>
     </main>
   );

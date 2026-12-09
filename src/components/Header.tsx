@@ -162,7 +162,6 @@ export default function Header() {
   const authError = error ?? (user ? logoutError : null);
   const navigationItems: NavigationItem[] = user
     ? [
-        { label: 'Overview', to: '/dashboard' },
         {
           label: 'Ingredients',
           to: '/ingredients',
@@ -180,7 +179,7 @@ export default function Header() {
         <div className="flex h-16 items-center justify-between">
           {/* Brand */}
           <Link
-            to="/"
+            to="/dashboard"
             onClick={closeMobileMenu}
             className="flex shrink-0 items-center gap-2 text-xl font-bold tracking-tight"
           >

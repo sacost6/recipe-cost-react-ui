@@ -5,6 +5,7 @@ import type {
   User,
   LoginInput,
   RegisterInput,
+  UpdateProfileInput,
 } from './types';
 import {
   changePasswordUser,
@@ -13,6 +14,7 @@ import {
   logoutUser,
   getCurrentUser,
   updateDefaultStoreLocation,
+  updateUserProfile,
 } from './api';
 import { AuthContext } from './AuthContext';
 
@@ -33,9 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
   };
 
-  const changePassword = async (
-    input: ChangePasswordInput,
-  ): Promise<void> => {
+  const changePassword = async (input: ChangePasswordInput): Promise<void> => {
     await changePasswordUser(input);
   };
 
@@ -43,6 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     storeLocationId: string | null,
   ): Promise<void> => {
     const updated = await updateDefaultStoreLocation(storeLocationId);
+    setUser(updated);
+  };
+
+  const updateProfile = async (input: UpdateProfileInput): Promise<void> => {
+    const updated = await updateUserProfile(input);
     setUser(updated);
   };
 
@@ -104,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error,
         refreshUser,
         setDefaultStoreLocation,
+        updateProfile,
         login,
         logout,
         register,
