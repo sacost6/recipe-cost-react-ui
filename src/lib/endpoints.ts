@@ -27,6 +27,8 @@ export const endpoints = {
       `${INGREDIENTS}/${encodeURIComponent(ingredientId)}/density/usda/search`,
     densitySuggestions: (ingredientId: string, fdcId: number) =>
       `${INGREDIENTS}/${encodeURIComponent(ingredientId)}/density/usda/${fdcId}/suggestions`,
+    conversionCheck: (ingredientId: string) =>
+      `${INGREDIENTS}/${encodeURIComponent(ingredientId)}/conversion-check`,
   },
   recipes: {
     list: RECIPES,

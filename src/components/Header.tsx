@@ -179,7 +179,7 @@ export default function Header() {
         <div className="flex h-16 items-center justify-between">
           {/* Brand */}
           <Link
-            to="/dashboard"
+            to={user ? '/dashboard' : '/'}
             onClick={closeMobileMenu}
             className="flex shrink-0 items-center gap-2 text-xl font-bold tracking-tight"
           >

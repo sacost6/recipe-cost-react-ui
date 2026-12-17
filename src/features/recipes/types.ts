@@ -47,6 +47,22 @@ export interface RecipePricingLine {
   priceRecordedAt: string | null;
   cost: string | null;
   issue: 'missing_product' | 'missing_price' | 'missing_conversion' | null;
+  /**
+   * Priced products left out of the comparison because this line's unit
+   * doesn't convert to theirs: `density` when a volume to weight density
+   * would link them, `item_weight` when the weight of one item would.
+   */
+  skippedProducts: {
+    productId: string;
+    productName: string | null;
+    missing: 'density' | 'item_weight' | 'route';
+  }[];
+  /**
+   * Some priced product was left out only for want of a density. With
+   * `missing_conversion` the line can't be costed; with no issue the line is
+   * costed without that product.
+   */
+  densityNeeded: boolean;
 }
 
 export interface RecipePricing {

@@ -7,6 +7,7 @@ import type {
   UpdateIngredientInput,
 } from './types';
 import type {
+  IngredientConversionCheck,
   IngredientDensity,
   UsdaDensitySuggestion,
   UsdaFoodSearchResult,
@@ -74,9 +75,10 @@ export function getUsdaDensitySuggestionsForIngredient(
   );
 }
 
+/** Confirms a USDA portion. Leave refusePercent out to keep USDA's refuse. */
 export function saveIngredientDensity(
   ingredientId: string,
-  input: { fdcId: number; portionId: number },
+  input: { fdcId: number; portionId: number; refusePercent?: string },
 ): Promise<IngredientDensity> {
   return apiRequest<IngredientDensity>(
     endpoints.ingredients.density(ingredientId),
@@ -84,8 +86,32 @@ export function saveIngredientDensity(
   );
 }
 
+/**
+ * Changes the refuse. On the shared default this saves a copy as the user's
+ * own, leaving the default as USDA gives it.
+ */
+export function updateIngredientDensityRefuse(
+  ingredientId: string,
+  refusePercent: string,
+): Promise<IngredientDensity> {
+  return apiRequest<IngredientDensity>(
+    endpoints.ingredients.density(ingredientId),
+    { method: 'PATCH', body: JSON.stringify({ refusePercent }) },
+  );
+}
+
+/** Deletes the user's own density; the shared default, if any, applies again. */
 export function deleteIngredientDensity(ingredientId: string): Promise<void> {
   return apiRequest<void>(endpoints.ingredients.density(ingredientId), {
     method: 'DELETE',
   });
+}
+
+/** Whether each recipe use of the ingredient converts to each of its products. */
+export function getIngredientConversionCheck(
+  ingredientId: string,
+): Promise<IngredientConversionCheck> {
+  return apiRequest<IngredientConversionCheck>(
+    endpoints.ingredients.conversionCheck(ingredientId),
+  );
 }
