@@ -45,9 +45,3 @@ export function getPackageBasketTotal(pastaPrice: number): number {
   return pastaPrice + oliveOil + flour + chickpeas;
 }
 
-export function formatMoney(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(amount);
-}

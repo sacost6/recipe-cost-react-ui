@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatMoney } from './landingRecipeData';
+import { formatMoney } from '../lib/format';
 
 const cookieRecipe = {
   title: '3-Ingredient Peanut Butter Oatmeal Cookies',
