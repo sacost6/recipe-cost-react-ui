@@ -4,7 +4,7 @@ import DeleteButton from '../../../components/DeleteButton';
 import RowActionsMenu, {
   rowActionsMenuItemClassName,
 } from '../../../components/RowActionsMenu';
-import { formatUnitPrice } from '../../products/utils/unitPricing';
+import { formatUnitPrice } from '../../../lib/format';
 import type { IngredientPriceBest } from '../hooks/useIngredientPriceOverview';
 import type { Ingredient } from '../types';
 

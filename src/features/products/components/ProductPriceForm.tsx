@@ -1,12 +1,13 @@
 import { useId, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Button from '../../../components/Button';
+import { formatUnitPrice } from '../../../lib/format';
 import { useAuth } from '../../users/AuthContext';
 import { formatQuantity } from '../../ingredients/utils/formatters';
 import type { CreateProductPriceInput } from '../types/productPriceTypes';
 import type { Product, Unit } from '../types/productTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
-import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
+import { getPackageUnitPrice } from '../utils/unitPricing';
 import { inputClassName } from '../utils/classNames';
 import {
   getLocalDateValue,

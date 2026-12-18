@@ -4,10 +4,8 @@ import { listUserProductPrices } from '../../products/api/product_price_api';
 import type { ProductPrice } from '../../products/types/productPriceTypes';
 import type { Product, Unit } from '../../products/types/productTypes';
 import type { StoreLocation } from '../../products/types/storeLocationTypes';
-import {
-  formatUnitPrice,
-  getPackageUnitPrice,
-} from '../../products/utils/unitPricing';
+import { formatUnitPrice } from '../../../lib/format';
+import { getPackageUnitPrice } from '../../products/utils/unitPricing';
 import { formatProductLabel } from '../../products/utils/productLabel';
 import {
   getPriceLocationKey,

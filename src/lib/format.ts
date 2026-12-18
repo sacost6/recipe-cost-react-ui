@@ -48,3 +48,24 @@ export function formatMoney(
   if (!Number.isFinite(value)) return '—';
   return formatCurrencyAmount(value, currencyCode);
 }
+
+export interface UnitPrice {
+  amount: number;
+  currencyCode: string;
+  /** The base unit the amount is per: "g", "mL" or "ea". */
+  unitLabel: string;
+}
+
+/**
+ * Formats a price per base unit: "$0.0018/g", "$1.25/ea". Small amounts keep
+ * more fraction digits so cheap ingredients don't all read "$0.00".
+ */
+export function formatUnitPrice(unitPrice: UnitPrice): string {
+  const { amount } = unitPrice;
+  const maximumFractionDigits = amount >= 1 ? 2 : amount >= 0.001 ? 4 : 6;
+  return `${formatCurrencyAmount(
+    amount,
+    unitPrice.currencyCode,
+    maximumFractionDigits,
+  )}/${unitPrice.unitLabel}`;
+}

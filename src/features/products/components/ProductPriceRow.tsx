@@ -2,7 +2,8 @@ import type { ProductPrice } from '../types/productPriceTypes';
 import type { Product, Unit } from '../types/productTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
 import { formatCurrency } from '../../ingredients/utils/formatters';
-import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
+import { formatUnitPrice } from '../../../lib/format';
+import { getPackageUnitPrice } from '../utils/unitPricing';
 
 interface ProductPriceRowProps {
   price: ProductPrice;

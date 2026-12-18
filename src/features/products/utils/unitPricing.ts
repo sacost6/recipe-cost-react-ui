@@ -1,11 +1,6 @@
 import type { ProductPrice } from '../types/productPriceTypes';
 import type { Product, Unit } from '../types/productTypes';
-
-export interface UnitPrice {
-  amount: number;
-  currencyCode: string;
-  unitLabel: string;
-}
+import type { UnitPrice } from '../../../lib/format';
 
 export function getPackageUnitPrice(
   price: ProductPrice | string,
@@ -48,24 +43,4 @@ export function getPackageUnitPrice(
     currencyCode: typeof price === 'string' ? 'USD' : price.currencyCode,
     unitLabel,
   };
-}
-
-export function formatUnitPrice(unitPrice: UnitPrice): string {
-  const maximumFractionDigits =
-    unitPrice.amount >= 1
-      ? 2
-      : unitPrice.amount >= 0.01
-        ? 4
-        : unitPrice.amount >= 0.001
-          ? 4
-          : 6;
-  const number = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits,
-  }).format(unitPrice.amount);
-  const amount =
-    unitPrice.currencyCode === 'USD'
-      ? `$${number}`
-      : `${unitPrice.currencyCode} ${number}`;
-  return `${amount}/${unitPrice.unitLabel}`;
 }
