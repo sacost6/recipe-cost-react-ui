@@ -255,7 +255,7 @@ describe('density prompts in the recipe builder', () => {
     });
     expect(
       within(dialog).getByText(
-        'Tomato soup measures Flour by volume, but its products priced at Kroger · Cincinnati are sold by weight. Confirm a density to cost this line.',
+        'Tomato soup measures Flour by volume, but its products priced at Kroger · Cincinnati, OH are sold by weight. Confirm a density to cost this line.',
       ),
     ).toBeTruthy();
 
@@ -311,7 +311,7 @@ describe('density prompts in the recipe builder', () => {
     });
     expect(
       within(dialog).getByText(
-        /Some Flour products at Kroger · Cincinnati are sold by weight, so they were left out/,
+        /Some Flour products at Kroger · Cincinnati, OH are sold by weight, so they were left out/,
       ),
     ).toBeTruthy();
   });

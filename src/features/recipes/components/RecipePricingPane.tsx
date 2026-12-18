@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { formatMoney } from '../../../lib/format';
+import { formatMoney, formatStoreLabel } from '../../../lib/format';
 import { useAuth } from '../../users/AuthContext';
 import { listStoreLocations } from '../../products/api/store_locations_api';
 import type { StoreLocation } from '../../products/types/storeLocationTypes';
@@ -13,13 +13,6 @@ interface RecipePricingPaneProps {
   pricing: RecipePricing | null;
   onPricingChange: (pricing: RecipePricing | null) => void;
   onStoreChange: (store: StoreLocation | null) => void;
-}
-
-function storeLabel(store: StoreLocation): string {
-  const address = [store.addressLine1, store.city, store.stateCode]
-    .filter(Boolean)
-    .join(', ');
-  return `${store.retailer.name} · ${address}`;
 }
 
 export default function RecipePricingPane({
@@ -166,7 +159,7 @@ export default function RecipePricingPane({
           >
             {stores.map((store) => (
               <option key={store.storeLocationId} value={store.storeLocationId}>
-                {storeLabel(store)}
+                {formatStoreLabel(store, 'long')}
               </option>
             ))}
           </select>

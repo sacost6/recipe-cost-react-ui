@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../../../components/Button';
 import DeleteButton from '../../../components/DeleteButton';
-import { formatMoney } from '../../../lib/format';
+import { formatMoney, formatStoreLabel } from '../../../lib/format';
 import { useIngredientContext } from '../../ingredients/IngredientsContext';
 import IngredientDensityDrawer from '../../ingredients/components/IngredientDensityDrawer';
 import { oppositeMeasure } from '../../ingredients/utils/densityStatus';
@@ -562,7 +562,7 @@ export default function RecipeIngredientsPane({
                   line.ingredient.name ?? `Ingredient ${line.ingredientId}`;
                 const priceLine = pricingLines.get(line.recipeIngredientId);
                 const storeLabel = pricingStore
-                  ? `${pricingStore.retailer.name} · ${pricingStore.city}`
+                  ? formatStoreLabel(pricingStore, 'short')
                   : 'the selected store';
                 const productMeasure = priceLine?.densityNeeded
                   ? oppositeMeasure(line.unit.unitType)
