@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatKitchenQuantity,
   formatMoney,
   formatStoreLabel,
   formatUnitPrice,
@@ -129,5 +130,57 @@ describe('parseQuantity', () => {
     '2 cups',
   ])('rejects %j', (input) => {
     expect(parseQuantity(input)).toBeNull();
+  });
+});
+
+describe('formatKitchenQuantity', () => {
+  it.each([
+    [0.5, '½'],
+    [0.25, '¼'],
+    [0.75, '¾'],
+    [0.125, '⅛'],
+    [1 / 3, '⅓'],
+    [2 / 3, '⅔'],
+    [1.5, '1½'],
+    [2.333, '2⅓'],
+    [3.67, '3⅔'],
+  ])('shows %d as %j', (value, expected) => {
+    expect(formatKitchenQuantity(value)).toBe(expected);
+  });
+
+  it('matches a fraction within 0.01, and not beyond', () => {
+    expect(formatKitchenQuantity(1.509)).toBe('1½');
+    expect(formatKitchenQuantity(1.49)).toBe('1½');
+    expect(formatKitchenQuantity(1.52)).toBe('1.52');
+  });
+
+  it('shows whole numbers without a fraction', () => {
+    expect(formatKitchenQuantity(2)).toBe('2');
+    expect(formatKitchenQuantity(0)).toBe('0');
+    expect(formatKitchenQuantity(2.004)).toBe('2');
+    expect(formatKitchenQuantity(2.996)).toBe('3');
+    expect(formatKitchenQuantity(1000)).toBe('1000');
+  });
+
+  it('falls back to a trimmed decimal', () => {
+    expect(formatKitchenQuantity(1.2)).toBe('1.2');
+    expect(formatKitchenQuantity(1.37)).toBe('1.37');
+    expect(formatKitchenQuantity(0.4)).toBe('0.4');
+    expect(formatKitchenQuantity(2.456)).toBe('2.46');
+  });
+
+  it('keeps tiny amounts below 1 from reading as zero', () => {
+    expect(formatKitchenQuantity(0.004)).toBe('0.004');
+  });
+
+  it('shows a dash for a non-finite value', () => {
+    expect(formatKitchenQuantity(Number.NaN)).toBe('—');
+    expect(formatKitchenQuantity(Number.POSITIVE_INFINITY)).toBe('—');
+  });
+
+  it('reads back through parseQuantity', () => {
+    for (const value of [0.5, 1.5, 2 / 3, 1.37, 1000, 0.004]) {
+      expect(parseQuantity(formatKitchenQuantity(value))).toBeCloseTo(value, 2);
+    }
   });
 });

@@ -163,3 +163,55 @@ export function parseQuantity(input: string): number | null {
 function divide(numerator: number, denominator: number): number | null {
   return denominator === 0 ? null : numerator / denominator;
 }
+
+const KITCHEN_FRACTIONS: ReadonlyArray<readonly [number, string]> = [
+  [1 / 8, '⅛'],
+  [1 / 4, '¼'],
+  [1 / 3, '⅓'],
+  [1 / 2, '½'],
+  [2 / 3, '⅔'],
+  [3 / 4, '¾'],
+];
+// 0.01, plus a hair so binary rounding (1.49 - 1 = 0.48999…) stays inclusive.
+const FRACTION_TOLERANCE = 0.01 + 1e-9;
+
+const decimalFormatter = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 2,
+  useGrouping: false,
+});
+const smallDecimalFormatter = new Intl.NumberFormat('en-US', {
+  maximumSignificantDigits: 2,
+  useGrouping: false,
+});
+
+/**
+ * Formats a quantity the way a cook writes it: "1½", "¾", "2". Uses ⅛ ¼ ⅓ ½ ⅔ ¾
+ * when the value is within 0.01 of one, otherwise a decimal with up to two
+ * places and no trailing zeros ("1.37"). No thousands separator, so the
+ * output reads back through parseQuantity. Returns "—" for NaN or infinity.
+ */
+export function formatKitchenQuantity(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  const sign = value < 0 ? '-' : '';
+  const magnitude = Math.abs(value);
+  const whole = Math.floor(magnitude);
+  const remainder = magnitude - whole;
+
+  // Below 1, a tiny amount (a pinch of saffron in kg) stays a decimal
+  // instead of reading as "0".
+  if (remainder === 0 || (whole > 0 && remainder <= FRACTION_TOLERANCE)) {
+    return `${sign}${whole}`;
+  }
+  if (1 - remainder <= FRACTION_TOLERANCE) return `${sign}${whole + 1}`;
+
+  for (const [fraction, glyph] of KITCHEN_FRACTIONS) {
+    if (Math.abs(remainder - fraction) <= FRACTION_TOLERANCE) {
+      return `${sign}${whole === 0 ? '' : whole}${glyph}`;
+    }
+  }
+
+  const decimal = decimalFormatter.format(magnitude);
+  return `${sign}${
+    decimal === '0' ? smallDecimalFormatter.format(magnitude) : decimal
+  }`;
+}
