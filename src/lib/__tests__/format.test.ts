@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, formatUnitPrice } from '../format';
+import { formatMoney, formatStoreLabel, formatUnitPrice } from '../format';
 
 describe('formatMoney', () => {
   it('formats numbers and API decimal strings with two fraction digits', () => {
@@ -56,5 +56,36 @@ describe('formatUnitPrice', () => {
     expect(
       formatUnitPrice({ amount: 0.5, currencyCode: 'EUR', unitLabel: 'g' }),
     ).toBe('€0.50/g');
+  });
+});
+
+describe('formatStoreLabel', () => {
+  const store = {
+    retailer: { name: 'Kroger' },
+    addressLine1: '1 Main St',
+    city: 'Cincinnati',
+    stateCode: 'OH',
+  };
+
+  it('names the retailer and city in the short form', () => {
+    expect(formatStoreLabel(store, 'short')).toBe('Kroger · Cincinnati, OH');
+  });
+
+  it('adds the street address in the long form', () => {
+    expect(formatStoreLabel(store, 'long')).toBe(
+      'Kroger · 1 Main St, Cincinnati, OH',
+    );
+  });
+
+  it('leaves out missing parts', () => {
+    expect(formatStoreLabel({ ...store, stateCode: null }, 'short')).toBe(
+      'Kroger · Cincinnati',
+    );
+    expect(
+      formatStoreLabel({ ...store, addressLine1: '', stateCode: null }, 'long'),
+    ).toBe('Kroger · Cincinnati');
+    expect(
+      formatStoreLabel({ ...store, city: '', stateCode: null }, 'short'),
+    ).toBe('Kroger');
   });
 });

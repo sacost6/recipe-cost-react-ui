@@ -69,3 +69,34 @@ export function formatUnitPrice(unitPrice: UnitPrice): string {
     maximumFractionDigits,
   )}/${unitPrice.unitLabel}`;
 }
+
+/** The store fields a label needs; a StoreLocation fits. */
+export interface StoreLabelSource {
+  retailer: { name: string };
+  addressLine1: string;
+  city: string;
+  stateCode: string | null;
+}
+
+export type StoreLabelForm = 'short' | 'long';
+
+/**
+ * Names a store for reading.
+ * - short: "Kroger · Cincinnati, OH", for summaries and one-store contexts.
+ * - long: "Kroger · 1 Main St, Cincinnati, OH", where stores of one retailer in
+ *   one city must be told apart, such as a store picker.
+ */
+export function formatStoreLabel(
+  store: StoreLabelSource,
+  form: StoreLabelForm,
+): string {
+  const place = [
+    form === 'long' ? store.addressLine1 : null,
+    store.city,
+    store.stateCode,
+  ]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(', ');
+  return [store.retailer.name.trim(), place].filter(Boolean).join(' · ');
+}
