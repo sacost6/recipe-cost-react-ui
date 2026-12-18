@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Button from './Button';
@@ -10,6 +10,44 @@ interface DrawerProps {
   children: ReactNode;
 }
 
+/**
+ * Open drawer layers, oldest first. Only the newest one is interactive: the
+ * app root (`#root`) and every older drawer are made `inert`, which keeps Tab
+ * focus and pointer input inside the newest drawer without a focus trap.
+ */
+const openLayers: HTMLElement[] = [];
+let rootWasInert = false;
+
+function syncLayers() {
+  const top = openLayers.at(-1);
+  for (const layer of openLayers) layer.toggleAttribute('inert', layer !== top);
+}
+
+function lockPage() {
+  const root = document.getElementById('root');
+  rootWasInert = root?.hasAttribute('inert') ?? false;
+  root?.setAttribute('inert', '');
+}
+
+function unlockPage() {
+  if (!rootWasInert) document.getElementById('root')?.removeAttribute('inert');
+}
+
+function openLayer(layer: HTMLElement) {
+  if (openLayers.length === 0) lockPage();
+  openLayers.push(layer);
+  syncLayers();
+}
+
+function closeLayer(layer: HTMLElement) {
+  const index = openLayers.indexOf(layer);
+  if (index === -1) return;
+  openLayers.splice(index, 1);
+  layer.removeAttribute('inert');
+  syncLayers();
+  if (openLayers.length === 0) unlockPage();
+}
+
 /** Right-side slide-over dialog used for create/edit forms. */
 export default function Drawer({
   title,
@@ -18,6 +56,7 @@ export default function Drawer({
   children,
 }: DrawerProps) {
   const headingId = useId();
+  const layerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -25,29 +64,42 @@ export default function Drawer({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  useEffect(() => {
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+  useLayoutEffect(() => {
+    const layer = layerRef.current;
     const panel = panelRef.current;
+    if (!layer || !panel) return;
+
+    // Capture the opener before #root (or a parent drawer) turns inert.
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    openLayer(layer);
+
     const firstField =
-      panel?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ??
-      panel?.querySelector<HTMLElement>(
+      panel.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ??
+      panel.querySelector<HTMLElement>(
         'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)',
       );
-    (firstField ?? panel)?.focus({ preventScroll: true });
+    (firstField ?? panel).focus({ preventScroll: true });
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onCloseRef.current();
+      // Only the newest drawer closes; a parent waits for its own Escape.
+      if (event.key !== 'Escape' || openLayers.at(-1) !== layer) return;
+      onCloseRef.current();
     }
 
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      previouslyFocused?.focus?.({ preventScroll: true });
+      // Release inert first: an element inside an inert tree can't take focus.
+      closeLayer(layer);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex justify-end">
+    <div ref={layerRef} className="fixed inset-0 z-[70] flex justify-end">
       <button
         type="button"
         aria-label={closeLabel}
