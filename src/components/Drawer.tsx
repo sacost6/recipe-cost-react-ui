@@ -17,6 +17,7 @@ interface DrawerProps {
  */
 const openLayers: HTMLElement[] = [];
 let rootWasInert = false;
+let savedBodyStyle = { overflow: '', paddingRight: '' };
 
 function syncLayers() {
   const top = openLayers.at(-1);
@@ -27,10 +28,22 @@ function lockPage() {
   const root = document.getElementById('root');
   rootWasInert = root?.hasAttribute('inert') ?? false;
   root?.setAttribute('inert', '');
+
+  const { style } = document.body;
+  savedBodyStyle = {
+    overflow: style.overflow,
+    paddingRight: style.paddingRight,
+  };
+  // Keep the page from shifting sideways when its scrollbar disappears.
+  const scrollbarWidth =
+    window.innerWidth - document.documentElement.clientWidth;
+  if (scrollbarWidth > 0) style.paddingRight = `${scrollbarWidth}px`;
+  style.overflow = 'hidden';
 }
 
 function unlockPage() {
   if (!rootWasInert) document.getElementById('root')?.removeAttribute('inert');
+  Object.assign(document.body.style, savedBodyStyle);
 }
 
 function openLayer(layer: HTMLElement) {
@@ -113,7 +126,7 @@ export default function Drawer({
         aria-modal="true"
         aria-labelledby={headingId}
         tabIndex={-1}
-        className="relative z-10 flex h-full w-full max-w-[40rem] flex-col overflow-y-auto bg-background shadow-2xl focus:outline-none"
+        className="relative z-10 flex h-full w-full max-w-[40rem] flex-col overflow-y-auto overscroll-contain bg-background shadow-2xl focus:outline-none"
       >
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-surface px-5 py-4 sm:px-7">
           <h2

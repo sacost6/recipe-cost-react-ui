@@ -51,11 +51,13 @@ describe('Drawer', () => {
     root = document.createElement('div');
     root.id = 'root';
     document.body.append(root);
+    document.body.style.overflow = 'auto';
   });
 
   afterEach(() => {
     cleanup();
     root.remove();
+    document.body.removeAttribute('style');
   });
 
   function renderHarness() {
@@ -78,6 +80,7 @@ describe('Drawer', () => {
     expect(document.activeElement).toBe(
       within(dialog).getByRole('textbox', { name: 'Price' }),
     );
+    expect(document.body.style.overflow).toBe('hidden');
 
     await user.click(
       within(dialog).getByRole('button', { name: 'Close price form' }),
@@ -85,6 +88,7 @@ describe('Drawer', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(root.hasAttribute('inert')).toBe(false);
+    expect(document.body.style.overflow).toBe('auto');
     expect(document.activeElement).toBe(opener);
   });
 
@@ -97,6 +101,7 @@ describe('Drawer', () => {
     cleanup();
 
     expect(root.hasAttribute('inert')).toBe(false);
+    expect(document.body.style.overflow).toBe('auto');
   });
 
   it('makes a parent drawer inert while a nested drawer is open', async () => {
@@ -125,11 +130,13 @@ describe('Drawer', () => {
     expect(isInert(parent)).toBe(false);
     expect(document.activeElement).toBe(childOpener);
     expect(root.hasAttribute('inert')).toBe(true);
+    expect(document.body.style.overflow).toBe('hidden');
 
     await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(root.hasAttribute('inert')).toBe(false);
+    expect(document.body.style.overflow).toBe('auto');
     expect(document.activeElement).toBe(opener);
   });
 });
