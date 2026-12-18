@@ -61,6 +61,15 @@ function closeLayer(layer: HTMLElement) {
   if (openLayers.length === 0) unlockPage();
 }
 
+/**
+ * Autofocusing a field on a touch screen opens the keyboard while the drawer
+ * is still appearing, so only do it for mouse users. Without matchMedia
+ * (old browsers, jsdom) keep the desktop behaviour.
+ */
+function prefersFieldAutofocus() {
+  return window.matchMedia?.('(pointer: fine)').matches ?? true;
+}
+
 /** Right-side slide-over dialog used for create/edit forms. */
 export default function Drawer({
   title,
@@ -89,11 +98,12 @@ export default function Drawer({
         : null;
     openLayer(layer);
 
-    const firstField =
-      panel.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ??
-      panel.querySelector<HTMLElement>(
-        'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)',
-      );
+    const firstField = prefersFieldAutofocus()
+      ? (panel.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ??
+        panel.querySelector<HTMLElement>(
+          'input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+        ))
+      : null;
     (firstField ?? panel).focus({ preventScroll: true });
 
     function handleKeyDown(event: KeyboardEvent) {

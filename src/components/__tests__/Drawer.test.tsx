@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Drawer from '../Drawer';
 
 function Harness() {
@@ -44,6 +44,16 @@ function isInert(element: Element) {
   return element.closest('[inert]') !== null;
 }
 
+function mockPointer(pointer: 'fine' | 'coarse') {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query === `(pointer: ${pointer})`,
+      media: query,
+    })),
+  );
+}
+
 describe('Drawer', () => {
   let root: HTMLDivElement;
 
@@ -58,6 +68,7 @@ describe('Drawer', () => {
     cleanup();
     root.remove();
     document.body.removeAttribute('style');
+    vi.unstubAllGlobals();
   });
 
   function renderHarness() {
@@ -67,6 +78,7 @@ describe('Drawer', () => {
   }
 
   it('keeps focus inside the open drawer and returns it to the opener on close', async () => {
+    mockPointer('fine');
     const user = renderHarness();
     const opener = screen.getByRole('button', { name: 'Open price form' });
 
@@ -92,6 +104,17 @@ describe('Drawer', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('focuses the panel instead of a field on touch screens', async () => {
+    mockPointer('coarse');
+    const user = renderHarness();
+
+    await user.click(screen.getByRole('button', { name: 'Open price form' }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('dialog', { name: 'Log a price' }),
+    );
+  });
+
   it('restores the page when it unmounts while open', async () => {
     const user = renderHarness();
 
@@ -105,6 +128,7 @@ describe('Drawer', () => {
   });
 
   it('makes a parent drawer inert while a nested drawer is open', async () => {
+    mockPointer('fine');
     const user = renderHarness();
     const opener = screen.getByRole('button', { name: 'Open price form' });
 
