@@ -15,7 +15,7 @@ export const rowActionsMenuItemClassName =
 /**
  * A "⋯" disclosure button for per-row actions. Always visible at 75% opacity,
  * full opacity when the row is hovered or focused, the menu is open, or on
- * touch screens.
+ * touch screens. 44px on small screens.
  */
 export default function RowActionsMenu({
   label,
@@ -66,7 +66,7 @@ export default function RowActionsMenu({
         aria-controls={panelId}
         disabled={disabled}
         onClick={() => setIsOpen((current) => !current)}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-full text-lg leading-none text-muted transition hover:bg-background hover:text-text hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 [@media(hover:none)]:opacity-100 ${
+        className={`inline-flex size-11 items-center justify-center rounded-full text-lg leading-none text-muted transition hover:bg-background hover:text-text hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 sm:size-9 [@media(hover:none)]:opacity-100 ${
           isOpen
             ? 'bg-background text-text opacity-100'
             : 'opacity-75 group-hover:opacity-100 group-focus-within:opacity-100'
