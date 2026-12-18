@@ -1,7 +1,11 @@
 import type { ProductPrice } from '../types/productPriceTypes';
 import type { Product, Unit } from '../types/productTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
-import { formatMoney, formatUnitPrice } from '../../../lib/format';
+import {
+  formatMoney,
+  formatStoreLabel,
+  formatUnitPrice,
+} from '../../../lib/format';
 import { getPackageUnitPrice } from '../utils/unitPricing';
 
 interface ProductPriceRowProps {
@@ -42,12 +46,11 @@ export default function ProductPriceRow({
     densityGramsPerMl,
   );
   const date = new Date(price.recordedAt);
-  const storeName = retailerName;
-  const displayLocation = store
-    ? [store.city, store.stateCode].filter(Boolean).join(', ')
+  const storeLabel = store
+    ? formatStoreLabel(store, 'short')
     : price.storeLocationId
-      ? ''
-      : 'any location';
+      ? retailerName
+      : `${retailerName} · any location`;
 
   return (
     <li
@@ -56,8 +59,7 @@ export default function ProductPriceRow({
       }`}
     >
       <span className="max-w-[40%] shrink-0 truncate text-text">
-        {storeName}
-        {displayLocation ? ` · ${displayLocation}` : ''}
+        {storeLabel}
       </span>
       <span aria-hidden="true" className="receipt-leader min-w-4" />
       <time

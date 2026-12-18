@@ -36,7 +36,3 @@ export function getPriceRetailerName(
     'Store'
   );
 }
-
-export function formatStoreLabel(store: StoreLocation): string {
-  return `${store.city}${store.stateCode ? `, ${store.stateCode}` : ''} · ${store.addressLine1}`;
-}

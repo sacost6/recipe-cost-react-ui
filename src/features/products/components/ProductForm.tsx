@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Button from '../../../components/Button';
-import { formatMoney } from '../../../lib/format';
+import { formatMoney, formatStoreLabel } from '../../../lib/format';
 import { formatQuantity } from '../../ingredients/utils/formatters';
 import { searchKrogerProducts } from '../api/kroger_api';
 import { listStoreLocations } from '../api/store_locations_api';
@@ -403,9 +403,7 @@ export default function ProductForm({
                         key={store.storeLocationId}
                         value={store.storeLocationId}
                       >
-                        {store.retailer.name}: {store.addressLine1},{' '}
-                        {store.city}
-                        {store.stateCode ? `, ${store.stateCode}` : ''}
+                        {formatStoreLabel(store, 'long')}
                       </option>
                     ))}
                   </select>
