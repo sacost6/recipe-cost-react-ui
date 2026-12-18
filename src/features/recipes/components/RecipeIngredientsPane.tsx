@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../../../components/Button';
 import DeleteButton from '../../../components/DeleteButton';
+import { formatMoney } from '../../../lib/format';
 import { useIngredientContext } from '../../ingredients/IngredientsContext';
 import IngredientDensityDrawer from '../../ingredients/components/IngredientDensityDrawer';
 import { oppositeMeasure } from '../../ingredients/utils/densityStatus';
@@ -19,10 +20,7 @@ import type {
   RecipeIngredient,
   RecipePricing,
 } from '../types';
-import {
-  formatCurrency,
-  formatQuantity,
-} from '../../ingredients/utils/formatters';
+import { formatQuantity } from '../../ingredients/utils/formatters';
 import type { StoreLocation } from '../../products/types/storeLocationTypes';
 
 interface RecipeIngredientsPaneProps {
@@ -350,12 +348,6 @@ export default function RecipeIngredientsPane({
   const pricingLines = new Map(
     (pricing?.lines ?? []).map((line) => [line.recipeIngredientId, line]),
   );
-
-  function formatLineCost(cost: string | null): string {
-    if (cost === null) return '—';
-    const value = Number(cost);
-    return Number.isFinite(value) ? formatCurrency(value) : cost;
-  }
 
   function openDensityDrawer(
     line: RecipeIngredient,
@@ -737,7 +729,7 @@ export default function RecipeIngredientsPane({
                     <td className="whitespace-nowrap px-3 py-3 text-right font-mono text-sm tabular-nums text-text">
                       {isEditing
                         ? '—'
-                        : formatLineCost(priceLine?.cost ?? null)}
+                        : formatMoney(priceLine?.cost, pricing?.currencyCode)}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3">
                       <div className="flex items-center justify-end gap-1">
