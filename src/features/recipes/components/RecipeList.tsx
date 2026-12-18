@@ -42,9 +42,10 @@ export default function RecipeList({
 }: RecipeListProps) {
   const [deletingRecipeId, setDeletingRecipeId] = useState<string | null>(null);
   const normalizedSearch = search.trim().toLowerCase();
-  const visibleRecipes = recipes.filter((recipe) =>
-    recipe.name.toLowerCase().includes(normalizedSearch) ||
-    recipe.description?.toLowerCase().includes(normalizedSearch) === true,
+  const visibleRecipes = recipes.filter(
+    (recipe) =>
+      recipe.name.toLowerCase().includes(normalizedSearch) ||
+      recipe.description?.toLowerCase().includes(normalizedSearch) === true,
   );
 
   async function handleDelete(recipeId: Recipe['recipeId']) {
