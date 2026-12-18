@@ -1,8 +1,7 @@
 import type { ProductPrice } from '../types/productPriceTypes';
 import type { Product, Unit } from '../types/productTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
-import { formatCurrency } from '../../ingredients/utils/formatters';
-import { formatUnitPrice } from '../../../lib/format';
+import { formatMoney, formatUnitPrice } from '../../../lib/format';
 import { getPackageUnitPrice } from '../utils/unitPricing';
 
 interface ProductPriceRowProps {
@@ -21,15 +20,6 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
 });
-
-function formatMoney(price: ProductPrice): string {
-  const amount = Number(price.price);
-  if (price.currencyCode === 'USD') return formatCurrency(amount);
-  return `${price.currencyCode} ${new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)}`;
-}
 
 export default function ProductPriceRow({
   price,
@@ -78,7 +68,7 @@ export default function ProductPriceRow({
       </time>
       <span aria-hidden="true" className="receipt-leader min-w-4" />
       <span className="shrink-0 font-mono font-medium tabular-nums text-text">
-        {formatMoney(price)}
+        {formatMoney(price.price, price.currencyCode)}
       </span>
       {unitPrice && (
         <span className="ml-auto shrink-0 font-mono tabular-nums text-olive">

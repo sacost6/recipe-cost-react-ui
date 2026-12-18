@@ -4,7 +4,7 @@ import { listUserProductPrices } from '../../products/api/product_price_api';
 import type { ProductPrice } from '../../products/types/productPriceTypes';
 import type { Product, Unit } from '../../products/types/productTypes';
 import type { StoreLocation } from '../../products/types/storeLocationTypes';
-import { formatUnitPrice } from '../../../lib/format';
+import { formatMoney, formatUnitPrice } from '../../../lib/format';
 import { getPackageUnitPrice } from '../../products/utils/unitPricing';
 import { formatProductLabel } from '../../products/utils/productLabel';
 import {
@@ -145,7 +145,7 @@ export function useIngredientPriceOverview(
       Date.parse(latestPrice.recordedAt) > Date.parse(existingLatest.recordedAt)
     ) {
       latestPriceByProduct.set(product.productId, {
-        packagePrice: formatPackagePrice(latestPrice),
+        packagePrice: formatMoney(latestPrice.price, latestPrice.currencyCode),
         unitPriceDisplay: unitPrice ? formatUnitPrice(unitPrice) : null,
         storeName: getPriceRetailerName(latestPrice, storesById),
         recordedAt: latestPrice.recordedAt,
@@ -193,17 +193,4 @@ export function useIngredientPriceOverview(
     latestPriceByProduct,
     refresh: () => setRefreshAttempt((current) => current + 1),
   };
-}
-
-function formatPackagePrice(price: ProductPrice): string {
-  const amount = Number(price.price);
-  if (!Number.isFinite(amount)) return price.price;
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: price.currencyCode || 'USD',
-    }).format(amount);
-  } catch {
-    return `$${amount.toFixed(2)}`;
-  }
 }

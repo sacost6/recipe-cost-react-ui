@@ -1,4 +1,5 @@
 import Button from '../../../components/Button';
+import { formatMoney } from '../../../lib/format';
 import ProductForm from './ProductForm';
 import { useProductContext } from '../ProductContext';
 import { createProductPrice } from '../api/product_price_api';
@@ -40,7 +41,10 @@ export default function CreateProductPanel({
         currencyCode: 'USD',
         source: 'kroger',
       });
-      onCreated(saved, `Kroger price $${krogerPrice.price} recorded.`);
+      onCreated(
+        saved,
+        `Kroger price ${formatMoney(krogerPrice.price)} recorded.`,
+      );
     } catch {
       onCreated(
         saved,

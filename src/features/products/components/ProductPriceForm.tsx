@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Button from '../../../components/Button';
-import { formatUnitPrice } from '../../../lib/format';
+import { formatMoney, formatUnitPrice } from '../../../lib/format';
 import { useAuth } from '../../users/AuthContext';
 import { formatQuantity } from '../../ingredients/utils/formatters';
 import type { CreateProductPriceInput } from '../types/productPriceTypes';
@@ -185,7 +185,7 @@ export default function ProductPriceForm({
                 {formatUnitPrice(unitPrice)}
               </p>
               <p className="text-xs text-muted">
-                ${Number(price).toFixed(2)} for {packageSize} ={' '}
+                {formatMoney(price, currencyCode)} for {packageSize} ={' '}
                 {formatUnitPrice(unitPrice)}
               </p>
             </div>
