@@ -76,6 +76,8 @@ body {
   html {
     /* Keep focused and anchored elements clear of the sticky header (h-16). */
     scroll-padding-top: 5rem;
+    /* Butter at 35%, the nav-count highlight. Preflight sets it transparent. */
+    -webkit-tap-highlight-color: rgba(230, 206, 105, 0.35);
   }
 
   h1,
