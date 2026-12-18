@@ -77,7 +77,7 @@ export default function InstructionsEditor({
               title="Bold"
               onClick={() => wrapSelection('**')}
               disabled={disabled}
-              className="size-9 rounded border border-border text-sm font-semibold hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+              className="size-9 rounded border border-border text-sm font-semibold hover:bg-background focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
             >
               B
             </button>
@@ -87,7 +87,7 @@ export default function InstructionsEditor({
               title="Italic"
               onClick={() => wrapSelection('*')}
               disabled={disabled}
-              className="size-9 rounded border border-border text-sm italic hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+              className="size-9 rounded border border-border text-sm italic hover:bg-background focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
             >
               I
             </button>
@@ -97,7 +97,7 @@ export default function InstructionsEditor({
               title="Numbered list"
               onClick={() => insertList(true)}
               disabled={disabled}
-              className="size-9 rounded border border-border text-sm hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+              className="size-9 rounded border border-border text-sm hover:bg-background focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
             >
               1.
             </button>
@@ -107,7 +107,7 @@ export default function InstructionsEditor({
               title="Bulleted list"
               onClick={() => insertList(false)}
               disabled={disabled}
-              className="size-9 rounded border border-border text-base hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+              className="size-9 rounded border border-border text-base hover:bg-background focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
             >
               •
             </button>
@@ -129,7 +129,7 @@ export default function InstructionsEditor({
           </p>
         </div>
         <div
-          className="min-h-24 rounded-lg border border-border bg-canvas/50 p-3 sm:p-4"
+          className="min-h-24 rounded-lg border border-border bg-background/50 p-3 sm:p-4"
           aria-label="Instructions preview"
           aria-live="polite"
         >
