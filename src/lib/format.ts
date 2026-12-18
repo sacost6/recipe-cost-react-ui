@@ -100,3 +100,66 @@ export function formatStoreLabel(
     .join(', ');
   return [store.retailer.name.trim(), place].filter(Boolean).join(' · ');
 }
+
+const UNICODE_FRACTIONS: Record<string, number> = {
+  '½': 1 / 2,
+  '⅓': 1 / 3,
+  '⅔': 2 / 3,
+  '¼': 1 / 4,
+  '¾': 3 / 4,
+  '⅕': 1 / 5,
+  '⅖': 2 / 5,
+  '⅗': 3 / 5,
+  '⅘': 4 / 5,
+  '⅙': 1 / 6,
+  '⅚': 5 / 6,
+  '⅛': 1 / 8,
+  '⅜': 3 / 8,
+  '⅝': 5 / 8,
+  '⅞': 7 / 8,
+};
+const FRACTION_CHARS = Object.keys(UNICODE_FRACTIONS).join('');
+
+const DECIMAL = /^(\d+(?:[.,]\d*)?|[.,]\d+)$/;
+const SIMPLE_FRACTION = /^(\d+)\/(\d+)$/;
+const MIXED_FRACTION = /^(\d+)\s+(\d+)\/(\d+)$/;
+const UNICODE_FRACTION = new RegExp(`^(\\d+)?\\s*([${FRACTION_CHARS}])$`);
+
+/**
+ * Reads a kitchen quantity: "2", "1.5", "0,5", "1/3", "1 1/2", "1½" or "½".
+ * A comma is a decimal separator, never a thousands separator. Returns null
+ * for blank, negative or unreadable input, and for a zero denominator.
+ */
+export function parseQuantity(input: string): number | null {
+  const text = input
+    .trim()
+    .replace(/⁄/g, '/')
+    .replace(/\s*\/\s*/g, '/');
+  if (!text) return null;
+
+  if (DECIMAL.test(text)) {
+    return Number(text.replace(',', '.'));
+  }
+
+  const simple = SIMPLE_FRACTION.exec(text);
+  if (simple) {
+    return divide(Number(simple[1]), Number(simple[2]));
+  }
+
+  const mixed = MIXED_FRACTION.exec(text);
+  if (mixed) {
+    const fraction = divide(Number(mixed[2]), Number(mixed[3]));
+    return fraction === null ? null : Number(mixed[1]) + fraction;
+  }
+
+  const unicode = UNICODE_FRACTION.exec(text);
+  if (unicode) {
+    return Number(unicode[1] ?? 0) + UNICODE_FRACTIONS[unicode[2]];
+  }
+
+  return null;
+}
+
+function divide(numerator: number, denominator: number): number | null {
+  return denominator === 0 ? null : numerator / denominator;
+}

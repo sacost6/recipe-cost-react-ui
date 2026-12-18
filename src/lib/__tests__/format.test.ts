@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, formatStoreLabel, formatUnitPrice } from '../format';
+import {
+  formatMoney,
+  formatStoreLabel,
+  formatUnitPrice,
+  parseQuantity,
+} from '../format';
 
 describe('formatMoney', () => {
   it('formats numbers and API decimal strings with two fraction digits', () => {
@@ -87,5 +92,42 @@ describe('formatStoreLabel', () => {
     expect(
       formatStoreLabel({ ...store, city: '', stateCode: null }, 'short'),
     ).toBe('Kroger');
+  });
+});
+
+describe('parseQuantity', () => {
+  it.each([
+    ['2', 2],
+    ['1.5', 1.5],
+    ['0,5', 0.5],
+    ['.5', 0.5],
+    ['1/3', 1 / 3],
+    ['1 1/2', 1.5],
+    ['1½', 1.5],
+    ['1 ½', 1.5],
+    ['½', 0.5],
+    ['¾', 0.75],
+    ['2⅔', 2 + 2 / 3],
+    ['  3  ', 3],
+    ['1 / 4', 0.25],
+    ['1⁄8', 0.125],
+    ['0', 0],
+  ])('reads %j as %d', (input, expected) => {
+    expect(parseQuantity(input)).toBeCloseTo(expected, 10);
+  });
+
+  it.each([
+    '',
+    '   ',
+    'abc',
+    '1/0',
+    '1 1/0',
+    '-1',
+    '1.2.3',
+    '1,5,0',
+    '½½',
+    '2 cups',
+  ])('rejects %j', (input) => {
+    expect(parseQuantity(input)).toBeNull();
   });
 });
