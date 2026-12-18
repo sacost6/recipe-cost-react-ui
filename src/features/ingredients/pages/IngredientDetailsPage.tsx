@@ -3,16 +3,16 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Button from '../../../components/Button';
 import { useProductContext } from '../../products/ProductContext';
 import { useRecipeContext } from '../../recipes/RecipeContext';
-import { listRecipeIngredients } from '../../recipes/api';
-import type { RecipeIngredient } from '../../recipes/types';
-import { getIngredientDensity } from '../api';
 import { useIngredientContext } from '../IngredientsContext';
 import IngredientDensityPane from '../components/IngredientDensityPane';
+import type { IngredientDensityPaneHandle } from '../components/IngredientDensityPane';
 import IngredientProductsPane from '../components/IngredientProductsPane';
 import type { IngredientProductsPaneHandle } from '../components/IngredientProductsPane';
+import { useIngredientConversionCheck } from '../hooks/useIngredientConversionCheck';
+import { useIngredientDensity } from '../hooks/useIngredientDensity';
 import { useIngredientPriceOverview } from '../hooks/useIngredientPriceOverview';
 import type { Ingredient } from '../types';
-import type { IngredientDensity } from '../types/densityTypes';
+import { densityStatusChip, getDensityStatus } from '../utils/densityStatus';
 
 export interface IngredientDetailsLocationState {
   openAddProduct?: boolean;
@@ -33,6 +33,7 @@ export default function IngredientDetailsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const productsPaneRef = useRef<IngredientProductsPaneHandle>(null);
+  const densityPaneRef = useRef<IngredientDensityPaneHandle>(null);
   const [initialActions] = useState<IngredientDetailsLocationState>(
     () => (location.state as IngredientDetailsLocationState | null) ?? {},
   );
@@ -47,7 +48,7 @@ export default function IngredientDetailsPage() {
   }, [location.pathname, location.state, navigate]);
   const { ingredients, isLoading, error, refreshIngredients } =
     useIngredientContext();
-  const { products, units } = useProductContext();
+  const { products, units, isLoading: isLoadingProducts } = useProductContext();
   const {
     recipes,
     isLoading: isLoadingRecipes,
@@ -67,65 +68,25 @@ export default function IngredientDetailsPage() {
     (product) => product.ingredientId === ingredientId,
   );
 
-  const [densitySnapshot, setDensitySnapshot] = useState<{
-    ingredientId: string;
-    density: IngredientDensity | null;
-  } | null>(null);
-  const densityLoading = densitySnapshot?.ingredientId !== ingredientId;
-  const density = densityLoading ? null : (densitySnapshot?.density ?? null);
-  const [recipeUsageSnapshot, setRecipeUsageSnapshot] = useState<{
-    key: string;
-    recipeCount: number;
-    volumeUseCount: number;
-  } | null>(null);
-
-  useEffect(() => {
-    if (!ingredientId) return;
-    let cancelled = false;
-    void getIngredientDensity(ingredientId)
-      .then((saved) => {
-        if (!cancelled) setDensitySnapshot({ ingredientId, density: saved });
-      })
-      .catch(() => {
-        if (!cancelled) setDensitySnapshot({ ingredientId, density: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [ingredientId]);
-
-  const recipeIds = recipes.map((recipe) => recipe.recipeId).join(',');
-  const recipeUsageKey = `${ingredientId}:${recipeIds}`;
-  useEffect(() => {
-    if (isLoadingRecipes || !ingredientId) return;
-    let cancelled = false;
-
-    if (recipes.length === 0) return;
-
-    void Promise.all(
-      recipes.map((recipe) => listRecipeIngredients(recipe.recipeId)),
-    )
-      .then((recipeIngredients) => {
-        if (cancelled) return;
-        const matching: RecipeIngredient[][] = recipeIngredients.map((items) =>
-          items.filter((item) => item.ingredientId === ingredientId),
-        );
-        const uses = matching.flat();
-        setRecipeUsageSnapshot({
-          key: recipeUsageKey,
-          recipeCount: matching.filter((items) => items.length > 0).length,
-          volumeUseCount: uses.filter((item) => item.unit.unitType === 'volume')
-            .length,
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setRecipeUsageSnapshot(null);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [ingredientId, isLoadingRecipes, recipeIds, recipeUsageKey, recipes]);
+  const {
+    density,
+    isLoading: densityLoading,
+    error: densityError,
+    setDensity,
+  } = useIngredientDensity(ingredientId);
+  // The check's answer depends on the density, the products and the recipe
+  // lines, so ask again when any of them changes.
+  const conversionCheck = useIngredientConversionCheck(ingredientId, {
+    enabled: !densityLoading && !isLoadingProducts && !isLoadingRecipes,
+    refreshKey: [
+      density ? `${density.densityId}:${density.source}` : 'none',
+      ingredientProducts
+        .map((product) => `${product.productId}:${product.packageUnitId}`)
+        .join(','),
+      recipes.map((recipe) => `${recipe.recipeId}:${recipe.version}`).join(','),
+    ].join('|'),
+  });
+  const recipeUses = conversionCheck.check?.uses ?? null;
 
   const bestPrice = ingredient
     ? priceOverview.bestPriceByIngredient.get(ingredient.ingredientId)
@@ -143,12 +104,16 @@ export default function IngredientDetailsPage() {
     );
   }
 
-  const recipeUsage =
-    !isLoadingRecipes && !recipesError && recipes.length === 0
-      ? { recipeCount: 0, volumeUseCount: 0 }
-      : recipeUsageSnapshot?.key === recipeUsageKey
-        ? recipeUsageSnapshot
-        : null;
+  const recipeCount =
+    recipeUses === null
+      ? null
+      : new Set(recipeUses.map((use) => use.recipeId)).size;
+  const densityStatus = getDensityStatus({
+    density,
+    isLoading: densityLoading || conversionCheck.isLoading,
+    uses: recipeUses,
+  });
+  const densityChip = densityStatusChip[densityStatus.status];
 
   return (
     <main className="detail-enter w-full min-w-0 space-y-6 py-6">
@@ -192,7 +157,16 @@ export default function IngredientDetailsPage() {
                   ? 'prices unavailable'
                   : `${priceCount} ${priceCount === 1 ? 'price' : 'prices'}`}
               {' · density '}
-              {densityLoading ? 'checking' : density ? 'confirmed' : 'not set'}
+              {
+                {
+                  checking: 'checking',
+                  confirmed: 'confirmed',
+                  default: 'USDA default',
+                  needed: 'needed',
+                  optional: 'not set',
+                  unknown: 'unknown',
+                }[densityStatus.status]
+              }
             </p>
             {ingredient.description && (
               <p className="max-w-2xl text-sm leading-relaxed text-muted">
@@ -206,7 +180,7 @@ export default function IngredientDetailsPage() {
             )}
           </header>
 
-          {recipesError && (
+          {(recipesError || conversionCheck.error) && (
             <p role="status" className="text-sm text-muted">
               Recipe usage is temporarily unavailable.
             </p>
@@ -232,6 +206,18 @@ export default function IngredientDetailsPage() {
                 }
                 openPriceForm={initialActions.openPriceForm === true}
                 initialStoreLocationId={initialActions.storeLocationId}
+              />
+              <IngredientDensityPane
+                key={`density-${ingredient.ingredientId}`}
+                ref={densityPaneRef}
+                ingredient={ingredient}
+                density={density}
+                isLoading={densityLoading}
+                loadError={densityError}
+                status={densityStatus.status}
+                reason={densityStatus.reason}
+                scrollIntoViewOnMount={initialActions.openDensity === true}
+                onDensityChange={setDensity}
               />
             </div>
 
@@ -306,36 +292,36 @@ export default function IngredientDetailsPage() {
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-muted">Density</span>
                     <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                        density
-                          ? 'bg-olive/10 text-olive'
-                          : recipeUsage?.volumeUseCount
-                            ? 'bg-amber-100 text-amber-950'
-                            : 'bg-background text-muted'
-                      }`}
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${densityChip.className}`}
                     >
-                      {density
-                        ? 'Confirmed'
-                        : recipeUsage?.volumeUseCount
-                          ? 'Needs density'
-                          : 'Optional'}
+                      {densityChip.label}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-muted">Used in</span>
                     <span className="font-mono tabular-nums text-text">
-                      {recipeUsage === null
+                      {recipeCount === null
                         ? '—'
-                        : `${recipeUsage.recipeCount} ${recipeUsage.recipeCount === 1 ? 'recipe' : 'recipes'}`}
+                        : `${recipeCount} ${recipeCount === 1 ? 'recipe' : 'recipes'}`}
                     </span>
                   </div>
                 </div>
 
-                {!density && recipeUsage?.volumeUseCount ? (
-                  <p className="mt-4 text-xs text-muted">
-                    Confirm a volume conversion to cost cup and spoon amounts.
-                  </p>
-                ) : null}
+                {densityStatus.status === 'needed' && (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs text-muted">
+                      {densityStatus.reason} Confirm a density to cost those
+                      lines.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => densityPaneRef.current?.open()}
+                      className="rounded text-xs font-semibold text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      Set density
+                    </button>
+                  </div>
+                )}
               </section>
             </aside>
           </div>

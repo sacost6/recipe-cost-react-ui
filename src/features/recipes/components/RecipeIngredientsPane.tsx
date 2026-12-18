@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import Button from '../../../components/Button';
 import DeleteButton from '../../../components/DeleteButton';
 import { useIngredientContext } from '../../ingredients/IngredientsContext';
+import IngredientDensityDrawer from '../../ingredients/components/IngredientDensityDrawer';
+import { oppositeMeasure } from '../../ingredients/utils/densityStatus';
 import { listUnits } from '../../products/api/product_api';
 import type { Unit } from '../../products/types/productTypes';
 import {
@@ -42,6 +44,15 @@ const emptyLine: IngredientLineValues = {
   unitId: '',
 };
 
+interface DensityTarget {
+  ingredientId: string;
+  ingredientName: string;
+  context: string;
+}
+
+const inlineActionClassName =
+  'rounded text-left text-xs font-medium text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
 export default function RecipeIngredientsPane({
   recipe,
   pricing,
@@ -71,6 +82,10 @@ export default function RecipeIngredientsPane({
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
   const [lineActionError, setLineActionError] = useState<string | null>(null);
+  const [densityTarget, setDensityTarget] = useState<DensityTarget | null>(
+    null,
+  );
+  const [densityMessage, setDensityMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -342,6 +357,23 @@ export default function RecipeIngredientsPane({
     return Number.isFinite(value) ? formatCurrency(value) : cost;
   }
 
+  function openDensityDrawer(
+    line: RecipeIngredient,
+    ingredientName: string,
+    productMeasure: string,
+    storeLabel: string,
+    lineIsCosted: boolean,
+  ) {
+    setDensityMessage(null);
+    setDensityTarget({
+      ingredientId: line.ingredientId,
+      ingredientName,
+      context: lineIsCosted
+        ? `Some ${ingredientName} products at ${storeLabel} are sold by ${productMeasure}, so they were left out when picking the cheapest one for this line. Confirm a density to compare them.`
+        : `${recipe.name} measures ${ingredientName} by ${line.unit.unitType}, but its products priced at ${storeLabel} are sold by ${productMeasure}. Confirm a density to cost this line.`,
+    });
+  }
+
   return (
     <section
       aria-labelledby="recipe-ingredients-heading"
@@ -428,6 +460,12 @@ export default function RecipeIngredientsPane({
       {lineActionError && (
         <p role="alert" className="text-sm text-red-700">
           {lineActionError}
+        </p>
+      )}
+
+      {densityMessage && (
+        <p role="status" className="text-sm text-olive">
+          {densityMessage}
         </p>
       )}
 
@@ -534,6 +572,9 @@ export default function RecipeIngredientsPane({
                 const storeLabel = pricingStore
                   ? `${pricingStore.retailer.name} · ${pricingStore.city}`
                   : 'the selected store';
+                const productMeasure = priceLine?.densityNeeded
+                  ? oppositeMeasure(line.unit.unitType)
+                  : null;
 
                 return (
                   <tr
@@ -585,15 +626,56 @@ export default function RecipeIngredientsPane({
                               No price at {storeLabel} → Log price
                             </Link>
                           )}
-                          {!isEditing && priceLine?.issue === 'missing_conversion' && (
-                            <Link
-                              to={`/ingredients/${line.ingredientId}`}
-                              state={{ openDensity: true }}
-                              className="mt-1 block text-xs font-medium text-primary underline underline-offset-2"
-                            >
-                              Needs density → Set conversion
-                            </Link>
-                          )}
+                          {!isEditing &&
+                            priceLine?.issue === 'missing_conversion' &&
+                            (productMeasure ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openDensityDrawer(
+                                    line,
+                                    ingredientName,
+                                    productMeasure,
+                                    storeLabel,
+                                    false,
+                                  )
+                                }
+                                className={`mt-1 block ${inlineActionClassName}`}
+                              >
+                                Needs density → Set conversion
+                              </button>
+                            ) : (
+                              <Link
+                                to={`/ingredients/${line.ingredientId}`}
+                                className="mt-1 block text-xs font-medium text-primary underline underline-offset-2"
+                              >
+                                Can't convert {line.unit.abbreviation} to its
+                                products' units → Review products
+                              </Link>
+                            ))}
+                          {!isEditing &&
+                            priceLine?.issue === null &&
+                            productMeasure && (
+                              <p className="mt-1 text-xs text-muted">
+                                Products sold by {productMeasure} weren't
+                                compared.{' '}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openDensityDrawer(
+                                      line,
+                                      ingredientName,
+                                      productMeasure,
+                                      storeLabel,
+                                      true,
+                                    )
+                                  }
+                                  className={inlineActionClassName}
+                                >
+                                  Set density
+                                </button>
+                              </p>
+                            )}
                         </div>
                       )}
                     </td>
@@ -730,6 +812,25 @@ export default function RecipeIngredientsPane({
             </tbody>
           </table>
         </div>
+      )}
+
+      {densityTarget && (
+        <IngredientDensityDrawer
+          ingredientId={densityTarget.ingredientId}
+          ingredientName={densityTarget.ingredientName}
+          context={densityTarget.context}
+          onClose={() => setDensityTarget(null)}
+          onDensityChange={(density) => {
+            // Density feeds pricing, so recalculate like a line change.
+            onLinesChanged?.();
+            if (density) {
+              setDensityTarget(null);
+              setDensityMessage(
+                `Density saved for ${densityTarget.ingredientName}. Costs are updated for every recipe that uses it.`,
+              );
+            }
+          }}
+        />
       )}
     </section>
   );
