@@ -1,8 +1,7 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-type ButtonVariant =
-  'primary' | 'secondary' | 'outline' | 'destructive' | 'plain';
+type ButtonVariant = 'primary' | 'secondary' | 'destructive' | 'plain';
 
 type SharedProps = {
   children: ReactNode;
@@ -40,8 +39,6 @@ const variants: Record<ButtonVariant, string> = {
     'bg-primary hover:bg-primary-hover text-white px-6 py-3 shadow-md shadow-primary/20 focus:ring-primary',
   secondary:
     'bg-surface hover:bg-slate-50 border border-border text-text px-6 py-3 shadow-xs focus:ring-slate-300',
-  outline:
-    'border-2 border-primary text-primary hover:bg-primary hover:text-white px-6 py-3 focus:ring-primary',
   destructive:
     'bg-red-600 hover:bg-red-700 text-white px-6 py-3 shadow-md shadow-red-600/20 focus:ring-red-500',
   plain: 'focus-visible:outline-2 focus-visible:outline-offset-2',
