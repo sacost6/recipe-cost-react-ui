@@ -73,6 +73,11 @@ body {
 }
 
 @layer base {
+  html {
+    /* Keep focused and anchored elements clear of the sticky header (h-16). */
+    scroll-padding-top: 5rem;
+  }
+
   h1,
   h2 {
     font-family: var(--heading);
