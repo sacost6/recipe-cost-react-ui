@@ -1,10 +1,10 @@
 import {
-  formatMoney,
   getOliveOilShareCents,
   getPackageBasketTotal,
   getRecipeCostPerServing,
   landingRecipeData,
 } from './landingRecipeData';
+import { formatMoney } from '../lib/format';
 
 interface LandingBenefitsReceiptProps {
   pastaPrice: number;

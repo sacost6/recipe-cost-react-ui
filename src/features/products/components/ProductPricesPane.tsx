@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Button from '../../../components/Button';
 import Drawer from '../../../components/Drawer';
+import { formatUnitPrice } from '../../../lib/format';
 import { getIngredientDensity } from '../../ingredients/api';
 import { formatQuantity } from '../../ingredients/utils/formatters';
 import type { IngredientDensity } from '../../ingredients/types/densityTypes';
@@ -17,7 +18,7 @@ import type {
 } from '../types/productPriceTypes';
 import type { StoreLocation } from '../types/storeLocationTypes';
 import { formatProductLabel } from '../utils/productLabel';
-import { formatUnitPrice, getPackageUnitPrice } from '../utils/unitPricing';
+import { getPackageUnitPrice } from '../utils/unitPricing';
 import ProductPriceForm from './ProductPriceForm';
 import ProductPriceList from './ProductPriceList';
 

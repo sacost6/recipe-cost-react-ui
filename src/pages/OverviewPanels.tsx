@@ -6,7 +6,7 @@ import type {
   Recipe,
   RecipePricingSummary as RecipePricingResult,
 } from '../features/recipes/types';
-import { formatCurrency } from '../features/ingredients/utils/formatters';
+import { formatMoney } from '../lib/format';
 
 export interface SetupStep {
   label: string;
@@ -497,7 +497,7 @@ export function YourRecipesAtStorePanel({
           {summaries.map(({ recipe, pricing }) => {
             const cost = pricing.isComplete
               ? pricing.costPerServing
-              : (Number(pricing.knownSubtotal) / pricing.servings).toFixed(2);
+              : Number(pricing.knownSubtotal) / pricing.servings;
             const amount = cost === null ? null : Number(cost);
             return (
               <li key={recipe.recipeId}>
@@ -511,7 +511,7 @@ export function YourRecipesAtStorePanel({
                     {amount !== null && Number.isFinite(amount) ? (
                       <span className="font-mono font-semibold tabular-nums">
                         {pricing.isComplete ? '' : 'At least '}
-                        {formatCurrency(amount)}
+                        {formatMoney(amount, pricing.currencyCode)}
                         <span className="ml-1 text-xs font-normal text-muted">
                           / serving
                         </span>

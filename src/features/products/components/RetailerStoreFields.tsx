@@ -4,7 +4,7 @@ import Drawer from '../../../components/Drawer';
 import { listRetailers } from '../api/store_locations_api';
 import type { Retailer, StoreLocation } from '../types/storeLocationTypes';
 import { inputClassName } from '../utils/classNames';
-import { formatStoreLabel } from '../utils/priceLocation';
+import { formatStoreLabel } from '../../../lib/format';
 import StoreLocationForm from './StoreLocationForm';
 
 const NEW_STORE = '__new_store__';
@@ -146,7 +146,7 @@ export default function RetailerStoreFields({
           <option value="">Any location</option>
           {retailerStores.map((store) => (
             <option key={store.storeLocationId} value={store.storeLocationId}>
-              {formatStoreLabel(store)}
+              {formatStoreLabel(store, 'long')}
             </option>
           ))}
           <option value={NEW_STORE}>+ New store</option>

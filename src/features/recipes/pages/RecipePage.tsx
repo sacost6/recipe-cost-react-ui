@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '../../../components/Button';
+import { formatStoreLabel } from '../../../lib/format';
 import { useAuth } from '../../users/AuthContext';
 import { listStoreLocations } from '../../products/api/store_locations_api';
 import type { StoreLocation } from '../../products/types/storeLocationTypes';
@@ -27,12 +28,6 @@ const emptyForm: RecipeFormValues = {
   instructions: '',
   servings: '1',
 };
-
-function formatStoreLabel(store: StoreLocation): string {
-  return `${store.retailer.name} · ${[store.city, store.stateCode]
-    .filter(Boolean)
-    .join(', ')}`;
-}
 
 function valuesFromRecipe(recipe: Recipe): RecipeFormValues {
   return {
@@ -384,7 +379,7 @@ export default function RecipePage() {
           >
             {stores.map((store) => (
               <option key={store.storeLocationId} value={store.storeLocationId}>
-                {formatStoreLabel(store)}
+                {formatStoreLabel(store, 'long')}
               </option>
             ))}
           </select>
@@ -392,7 +387,7 @@ export default function RecipePage() {
       )}
       {stores.length === 1 && (
         <p className="text-sm text-muted">
-          Costs at {formatStoreLabel(stores[0])}
+          Costs at {formatStoreLabel(stores[0], 'short')}
         </p>
       )}
 

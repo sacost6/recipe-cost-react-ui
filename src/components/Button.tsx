@@ -1,8 +1,7 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-type ButtonVariant =
-  'primary' | 'secondary' | 'outline' | 'destructive' | 'plain';
+type ButtonVariant = 'primary' | 'secondary' | 'destructive' | 'plain';
 
 type SharedProps = {
   children: ReactNode;
@@ -32,19 +31,20 @@ type AnchorButtonProps = SharedProps &
 
 type ButtonProps = NativeButtonProps | RouterButtonProps | AnchorButtonProps;
 
-const baseStyles =
-  'inline-flex items-center justify-center font-bold rounded-xl transition duration-150 focus:outline-none focus:ring-2 focus:ring focus:ring-offset-2';
+// Focus shows for keyboard users only (DESIGN.md §6). 44px tall on touch.
+const focusStyles =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+const baseStyles = `inline-flex min-h-11 items-center justify-center font-bold rounded-xl transition duration-150 sm:min-h-9 ${focusStyles}`;
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary hover:bg-primary-hover text-white px-6 py-3 shadow-md shadow-primary/20 focus:ring-primary',
+    'bg-primary hover:bg-primary-hover text-white px-6 py-3 shadow-md shadow-primary/20',
   secondary:
-    'bg-surface hover:bg-slate-50 border border-border text-text px-6 py-3 shadow-xs focus:ring-slate-300',
-  outline:
-    'border-2 border-primary text-primary hover:bg-primary hover:text-white px-6 py-3 focus:ring-primary',
+    'bg-surface hover:bg-background border border-border text-text px-6 py-3 shadow-xs',
   destructive:
-    'bg-red-600 hover:bg-red-700 text-white px-6 py-3 shadow-md shadow-red-600/20 focus:ring-red-500',
-  plain: 'focus-visible:outline-2 focus-visible:outline-offset-2',
+    'bg-red-700 hover:bg-red-800 text-white px-6 py-3 shadow-md shadow-red-700/20',
+  plain: focusStyles,
 };
 
 export default function Button(props: ButtonProps) {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import Button from '../../../components/Button';
+import { formatMoney, formatStoreLabel } from '../../../lib/format';
 import { formatQuantity } from '../../ingredients/utils/formatters';
 import { searchKrogerProducts } from '../api/kroger_api';
 import { listStoreLocations } from '../api/store_locations_api';
@@ -402,9 +403,7 @@ export default function ProductForm({
                         key={store.storeLocationId}
                         value={store.storeLocationId}
                       >
-                        {store.retailer.name}: {store.addressLine1},{' '}
-                        {store.city}
-                        {store.stateCode ? `, ${store.stateCode}` : ''}
+                        {formatStoreLabel(store, 'long')}
                       </option>
                     ))}
                   </select>
@@ -414,7 +413,7 @@ export default function ProductForm({
                     Using {selectedKrogerProduct.store.retailer.name} data for{' '}
                     {selectedKrogerProduct.store.addressLine1}.{' '}
                     {selectedKrogerProduct.product.currentPrice
-                      ? `The $${selectedKrogerProduct.product.currentPrice} package price will be recorded when you save.`
+                      ? `The ${formatMoney(selectedKrogerProduct.product.currentPrice)} package price will be recorded when you save.`
                       : 'Kroger did not return a current price for this item.'}
                   </p>
                 )}
@@ -504,8 +503,8 @@ export default function ProductForm({
                   <span className="block font-mono text-sm tabular-nums text-text">
                     {suggestion.currentPrice
                       ? suggestion.promoPrice
-                        ? `Sale $${suggestion.promoPrice} · regular $${suggestion.regularPrice ?? '—'}`
-                        : `$${suggestion.currentPrice}`
+                        ? `Sale ${formatMoney(suggestion.promoPrice)} · regular ${formatMoney(suggestion.regularPrice)}`
+                        : formatMoney(suggestion.currentPrice)
                       : 'Price unavailable'}
                   </span>
                 </button>

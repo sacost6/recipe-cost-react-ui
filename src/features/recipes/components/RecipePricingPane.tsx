@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatMoney, formatStoreLabel } from '../../../lib/format';
 import { useAuth } from '../../users/AuthContext';
 import { listStoreLocations } from '../../products/api/store_locations_api';
 import type { StoreLocation } from '../../products/types/storeLocationTypes';
-import { formatCurrency } from '../../ingredients/utils/formatters';
 import { getRecipePricing } from '../api';
 import type { Recipe, RecipePricing } from '../types';
 
@@ -13,22 +13,6 @@ interface RecipePricingPaneProps {
   pricing: RecipePricing | null;
   onPricingChange: (pricing: RecipePricing | null) => void;
   onStoreChange: (store: StoreLocation | null) => void;
-}
-
-function storeLabel(store: StoreLocation): string {
-  const address = [store.addressLine1, store.city, store.stateCode]
-    .filter(Boolean)
-    .join(', ');
-  return `${store.retailer.name} · ${address}`;
-}
-
-function costLabel(amount: string | null, currency: string | null): string {
-  if (amount === null) return '—';
-  const value = Number(amount);
-  if (!Number.isFinite(value)) return amount;
-  return currency && currency !== 'USD'
-    ? `${currency} ${value.toFixed(2)}`
-    : formatCurrency(value);
 }
 
 export default function RecipePricingPane({
@@ -118,7 +102,7 @@ export default function RecipePricingPane({
   }, [onPricingChange, recipe.recipeId, recipe.version, refreshKey, storeLocationId]);
 
   const partialPerServing = pricing
-    ? (Number(pricing.knownSubtotal) / pricing.servings).toFixed(2)
+    ? Number(pricing.knownSubtotal) / pricing.servings
     : null;
 
   return (
@@ -134,8 +118,8 @@ export default function RecipePricingPane({
         ) : pricing ? (
           <p className="mt-1 font-mono text-3xl font-semibold tabular-nums text-primary">
             {pricing.isComplete
-              ? costLabel(pricing.costPerServing, pricing.currencyCode)
-              : `At least ${costLabel(partialPerServing, pricing.currencyCode)}`}
+              ? formatMoney(pricing.costPerServing, pricing.currencyCode)
+              : `At least ${formatMoney(partialPerServing, pricing.currencyCode)}`}
           </p>
         ) : (
           <p className="mt-1 font-mono text-3xl font-semibold tabular-nums text-muted">
@@ -175,7 +159,7 @@ export default function RecipePricingPane({
           >
             {stores.map((store) => (
               <option key={store.storeLocationId} value={store.storeLocationId}>
-                {storeLabel(store)}
+                {formatStoreLabel(store, 'long')}
               </option>
             ))}
           </select>
@@ -194,8 +178,8 @@ export default function RecipePricingPane({
             <dt className="text-muted">{pricing.isComplete ? 'Total' : 'Known total'}</dt>
             <dd className="mt-1 font-semibold text-text">
               {pricing.isComplete
-                ? costLabel(pricing.totalCost, pricing.currencyCode)
-                : `At least ${costLabel(pricing.knownSubtotal, pricing.currencyCode)}`}
+                ? formatMoney(pricing.totalCost, pricing.currencyCode)
+                : `At least ${formatMoney(pricing.knownSubtotal, pricing.currencyCode)}`}
             </dd>
           </div>
           <div>
@@ -210,8 +194,9 @@ export default function RecipePricingPane({
       )}
       {pricing && !pricing.isComplete && !isCalculating && (
         <p role="status" className="text-xs text-muted">
-          At least {costLabel(partialPerServing, pricing.currencyCode)} per serving ·{' '}
-          {pricing.lines.filter((line) => line.cost === null).length} missing
+          At least {formatMoney(partialPerServing, pricing.currencyCode)} per
+          serving · {pricing.lines.filter((line) => line.cost === null).length}{' '}
+          missing
         </p>
       )}
     </section>

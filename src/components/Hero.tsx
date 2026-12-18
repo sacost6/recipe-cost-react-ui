@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import Button from './Button';
 import { useAuth } from '../features/users/AuthContext';
 import {
-  formatMoney,
   getNextPastaPrice,
   getRecipeCostPerServing,
   getRecipeTotal,
   landingRecipeData,
 } from './landingRecipeData';
+import { formatMoney } from '../lib/format';
 
 interface HeroProps {
   pastaPrice: number;
