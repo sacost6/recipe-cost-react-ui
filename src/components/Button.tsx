@@ -43,7 +43,7 @@ const variants: Record<ButtonVariant, string> = {
   secondary:
     'bg-surface hover:bg-slate-50 border border-border text-text px-6 py-3 shadow-xs',
   destructive:
-    'bg-red-600 hover:bg-red-700 text-white px-6 py-3 shadow-md shadow-red-600/20',
+    'bg-red-700 hover:bg-red-800 text-white px-6 py-3 shadow-md shadow-red-700/20',
   plain: focusStyles,
 };
 
