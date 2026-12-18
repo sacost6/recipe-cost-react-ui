@@ -98,7 +98,7 @@ export default function Header() {
 
   const getNavLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive
-      ? 'bg-primary/5 text-primary font-semibold px-3 py-2 rounded-lg transition duration-150 border border-transparent'
+      ? 'bg-primary/5 text-primary-hover font-semibold px-3 py-2 rounded-lg transition duration-150 border border-transparent'
       : 'text-muted hover:text-text hover:bg-slate-100 px-3 py-2 rounded-lg transition duration-150 font-medium';
 
   const authActionClass =
