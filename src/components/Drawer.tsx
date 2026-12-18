@@ -150,7 +150,7 @@ export default function Drawer({
             variant="plain"
             aria-label={closeLabel}
             onClick={onClose}
-            className="rounded-full px-3 py-2 text-muted hover:bg-background hover:text-text"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-background hover:text-text pointer-coarse:size-11"
           >
             ×
           </Button>
