@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '../../../components/Button';
 import DeleteButton from '../../../components/DeleteButton';
+import EmptyState from '../../../components/EmptyState';
 import RowActionsMenu, {
   rowActionsMenuItemClassName,
 } from '../../../components/RowActionsMenu';
@@ -60,18 +61,16 @@ export default function RecipeList({
 
   if (recipes.length === 0) {
     return (
-      <section
-        aria-label="Recipe list"
-        className="rounded-xl border border-border bg-surface p-8 text-center"
-      >
-        <h2 className="text-lg font-semibold text-text">No recipes yet</h2>
-        <p className="mt-2 text-sm text-muted">
-          Start by adding ingredients, then create a recipe to organize them
-          and track their costs.
-        </p>
-        <Button to="/ingredients" variant="secondary" className="mt-4">
-          Go to ingredients
-        </Button>
+      <section aria-label="Recipe list">
+        <EmptyState
+          title="No recipes yet"
+          description="Start by adding ingredients, then create a recipe to organize them and track their costs."
+          action={
+            <Button to="/ingredients" variant="secondary">
+              Go to ingredients
+            </Button>
+          }
+        />
       </section>
     );
   }
@@ -84,7 +83,7 @@ export default function RecipeList({
       </p>
 
       {visibleRecipes.length === 0 ? (
-        <p className="text-sm text-muted">No recipes match your search.</p>
+        <EmptyState title="No recipes match your search." />
       ) : (
         <ul className="space-y-3">
           {visibleRecipes.map((recipe) => {
