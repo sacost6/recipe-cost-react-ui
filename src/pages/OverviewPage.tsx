@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import Button from '../components/Button';
+import { formatMoney } from '../lib/format';
 import { useAuth } from '../features/users/AuthContext';
 import { useIngredientContext } from '../features/ingredients/IngredientsContext';
-import { formatCurrency } from '../features/ingredients/utils/formatters';
 import { useProductContext } from '../features/products/ProductContext';
 import { listUserProductPrices } from '../features/products/api/product_price_api';
 import type { ProductPrice } from '../features/products/types/productPriceTypes';
@@ -55,21 +55,6 @@ function getLatestRecipe<T extends { recipeId: string; updatedAt: string }>(
     }
     return latest;
   }, null);
-}
-
-function formatCost(value: string | null, currencyCode: string | null): string {
-  if (value === null) return '—';
-
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return value;
-  if (currencyCode === 'USD' || currencyCode === null) {
-    return formatCurrency(amount);
-  }
-
-  return `${currencyCode} ${new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)}`;
 }
 
 function getDisplayName(email: string | undefined): string {
@@ -136,8 +121,8 @@ function getLatestPriceRows(
         change =
           difference === 0
             ? 'same'
-            : `${difference > 0 ? '↑' : '↓'} ${formatCost(
-                Math.abs(difference).toFixed(2),
+            : `${difference > 0 ? '↑' : '↓'} ${formatMoney(
+                Math.abs(difference),
                 latest.currencyCode,
               )}`;
       }
@@ -150,7 +135,7 @@ function getLatestPriceRows(
       return {
         key,
         label: `${product?.productName ?? 'Product'} · ${storeName}${location ? ` · ${location}` : ''}`,
-        price: formatCost(latest.price, latest.currencyCode),
+        price: formatMoney(latest.price, latest.currencyCode),
         change,
         trend,
         recordedAt: Date.parse(latest.recordedAt),
@@ -487,7 +472,7 @@ export default function OverviewPage() {
               ·
             </span>
             {latestRecordedPrice && latestPriceProduct
-              ? `Last price: ${latestPriceProduct.productName} · ${formatCost(
+              ? `Last price: ${latestPriceProduct.productName} · ${formatMoney(
                   latestRecordedPrice.price,
                   latestRecordedPrice.currencyCode,
                 )}${latestPriceRetailerName ? ` at ${latestPriceRetailerName}` : ''}`
