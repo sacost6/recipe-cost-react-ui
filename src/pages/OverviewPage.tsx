@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import Button from '../components/Button';
-import { formatMoney } from '../lib/format';
+import { formatMoney, formatStoreLabel } from '../lib/format';
 import { useAuth } from '../features/users/AuthContext';
 import { useIngredientContext } from '../features/ingredients/IngredientsContext';
 import { useProductContext } from '../features/products/ProductContext';
@@ -36,11 +36,6 @@ interface PricingSnapshot {
   key: string;
   summaries: RecipePricingSummary[];
   errors: string[];
-}
-
-function formatStoreLabel(store: StoreLocation): string {
-  const address = [store.city, store.stateCode].filter(Boolean).join(', ');
-  return [store.retailer.name, address].filter(Boolean).join(' · ');
 }
 
 function getLatestRecipe<T extends { recipeId: string; updatedAt: string }>(
@@ -127,14 +122,13 @@ function getLatestPriceRows(
               )}`;
       }
 
-      const storeName = getPriceRetailerName(latest, storeById);
-      const location = store
-        ? [store.city, store.stateCode].filter(Boolean).join(', ')
-        : '';
+      const storeName = store
+        ? formatStoreLabel(store, 'short')
+        : getPriceRetailerName(latest, storeById);
 
       return {
         key,
-        label: `${product?.productName ?? 'Product'} · ${storeName}${location ? ` · ${location}` : ''}`,
+        label: `${product?.productName ?? 'Product'} · ${storeName}`,
         price: formatMoney(latest.price, latest.currencyCode),
         change,
         trend,
@@ -190,11 +184,14 @@ export default function OverviewPage() {
     ) ??
     storeLocations?.[0] ??
     null;
+  const selectedStoreLabel = selectedStore
+    ? formatStoreLabel(selectedStore, 'short')
+    : null;
   const storeLabels = useMemo(
     () =>
       (storeLocations ?? []).map((store) => ({
         storeLocationId: store.storeLocationId,
-        label: formatStoreLabel(store),
+        label: formatStoreLabel(store, 'long'),
       })),
     [storeLocations],
   );
@@ -382,7 +379,7 @@ export default function OverviewPage() {
     {
       label: 'Add a store',
       complete: storeCount > 0,
-      detail: selectedStore ? formatStoreLabel(selectedStore) : 'none yet',
+      detail: selectedStoreLabel ?? 'none yet',
       action: 'Add a store',
       lockedNote: 'needs an ingredient',
       to: '/stores?new=1',
@@ -537,9 +534,7 @@ export default function OverviewPage() {
             {allStepsComplete && (
               <UnpricedIngredientsPanel
                 ingredients={unpricedIngredients}
-                storeLabel={
-                  selectedStore ? formatStoreLabel(selectedStore) : null
-                }
+                storeLabel={selectedStoreLabel}
               />
             )}
 
@@ -560,23 +555,19 @@ export default function OverviewPage() {
             />
             <LatestPricesPanel
               rows={latestPriceRows}
-              storeLabel={
-                selectedStore ? formatStoreLabel(selectedStore) : null
-              }
+              storeLabel={selectedStoreLabel}
             />
             {!allStepsComplete && unpricedIngredients.length > 0 ? (
               <UnpricedIngredientsPanel
                 ingredients={unpricedIngredients}
-                storeLabel={
-                  selectedStore ? formatStoreLabel(selectedStore) : null
-                }
+                storeLabel={selectedStoreLabel}
               />
             ) : null}
             <RecipesPanel recipes={recipes} />
             {selectedStore && (
               <YourRecipesAtStorePanel
                 summaries={currentPricing?.summaries ?? []}
-                storeLabel={formatStoreLabel(selectedStore)}
+                storeLabel={formatStoreLabel(selectedStore, 'short')}
               />
             )}
           </aside>
