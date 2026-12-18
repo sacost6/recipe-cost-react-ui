@@ -80,6 +80,18 @@ body {
     -webkit-tap-highlight-color: rgba(230, 206, 105, 0.35);
   }
 
+  /* No double-tap zoom delay on controls. */
+  a,
+  button,
+  input,
+  label,
+  select,
+  summary,
+  textarea,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
   h1,
   h2 {
     font-family: var(--heading);
