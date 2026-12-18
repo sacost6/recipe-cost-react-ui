@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Hero from '../components/Hero';
-import LandingBenefitsReceipt from '../components/LandingBenefitsReceipt';
 import LandingReceiptStory from '../components/LandingReceiptStory';
 import {
   getNextPastaPrice,

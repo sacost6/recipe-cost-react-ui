@@ -52,10 +52,10 @@ const steps = [
 
 export default function LandingReceiptStory() {
   const [activeStep, setActiveStep] = useState(0);
-  const [peanutButterPrice, setPeanutButterPrice] = useState(
+  const [peanutButterPrice, setPeanutButterPrice] = useState<number>(
     cookieRecipe.ingredients.peanutButter.price,
   );
-  const [mapleSyrupPrice, setMapleSyrupPrice] = useState(
+  const [mapleSyrupPrice, setMapleSyrupPrice] = useState<number>(
     cookieRecipe.ingredients.mapleSyrup.price,
   );
   const stepRefs = useRef<Array<HTMLElement | null>>([]);
