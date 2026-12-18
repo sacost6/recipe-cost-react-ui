@@ -31,11 +31,11 @@ type AnchorButtonProps = SharedProps &
 
 type ButtonProps = NativeButtonProps | RouterButtonProps | AnchorButtonProps;
 
-// Focus shows for keyboard users only (DESIGN.md §6).
+// Focus shows for keyboard users only (DESIGN.md §6). 44px tall on touch.
 const focusStyles =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
-const baseStyles = `inline-flex items-center justify-center font-bold rounded-xl transition duration-150 ${focusStyles}`;
+const baseStyles = `inline-flex min-h-11 items-center justify-center font-bold rounded-xl transition duration-150 sm:min-h-9 ${focusStyles}`;
 
 const variants: Record<ButtonVariant, string> = {
   primary:
