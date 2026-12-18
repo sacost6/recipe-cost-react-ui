@@ -36,7 +36,7 @@ export default function RecipeDetailsPage() {
     <main className="detail-enter w-full min-w-0 space-y-6 py-6">
       <Link
         to="/recipes"
-        className="inline-block rounded text-sm font-medium text-primary underline underline-offset-4"
+        className="inline-block rounded text-sm font-medium text-ink underline decoration-border underline-offset-4 hover:decoration-ink"
       >
         ← Back to recipes
       </Link>
