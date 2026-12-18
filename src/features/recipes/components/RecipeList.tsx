@@ -78,7 +78,7 @@ export default function RecipeList({
 
   return (
     <section aria-label="Recipe list" className="w-full min-w-0 space-y-3">
-      <p className="text-sm text-muted">
+      <p className="font-mono text-xs tabular-nums text-muted">
         Showing {visibleRecipes.length} of {recipes.length}{' '}
         {recipes.length === 1 ? 'recipe' : 'recipes'}
       </p>
